@@ -34,6 +34,9 @@
     closureDays:["2025-11-11", "2026-07-10", "2026-07-11", "2026-10-23", "2026-10-24"],
     closureDaysSource:'docs/停班停課紀錄-2025-2026.md（停班停課且當日 TC 明顯偏低者；局部鄉鎮不列）',
     storeOpenDates:{'248':'2025-12-22'},
+    // 店別停業：該店當天以 Power BI 為準，缺 Power BI 列視為停業（不用 DMS 補、不標暫估）；明年比較日改用鄰近週
+    storeClosureDays:{'2026-11-30':['013'],'2026-12-01':['013']},
+    storeClosureDaysSource:'美花 2026-12-08：新竹光復 11/30、12/1 停業',
     kpiTargets:{sstg:0.042,d7:0.25,d25:0.70,faShareMax:0.25,tplh:2.0},
     forecast:{weeks:8,growth:0.06,switchThreshold:null,tplh:2.5,thirdParty:0.20},
     forecastFormula:'Power BI預估｜去年對應週同星期（前52週）TC×1.06，各區進位；需求工時÷2.5；2026/11/1起排除苗栗三店；缺去年資料的店不計入、該區照算並列出店名',

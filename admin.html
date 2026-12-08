@@ -1785,7 +1785,7 @@ button,[role="button"],input[type="button"],input[type="submit"],input[type="res
   </form>
 </div>
 
-<script src="config/995-business.js?v=20261125-n1"></script><script src="center-ui.js?v=20261113-v2q"></script>
+<script src="config/995-business.js?v=20261208-c1"></script><script src="center-ui.js?v=20261113-v2q"></script>
 <script>
 
 const SUPABASE_URL =
@@ -5799,8 +5799,9 @@ async function t995ImportCompleteWorkbookV4(){
               const priorTc=readCount(prior.value,where,'去年 TC');
               if(priorTc===null)missing.push(where+'｜去年 TC 空白');
               const rawSelf=excluded.value===null||String(excluded.value).trim()===''?null:Number(String(excluded.value).replace(/,/g,''));
-              const invalidSelf=rawSelf!==null&&(rawSelf<0||rawSelf>totalTc);
-              const selfTc=invalidSelf?null:readCount(excluded.value,where,'扣除第三方 TC');
+              // 扣除第三方 TC 超出 0～總 TC（例：第三方單數多於總 TC 得 -1）：依 Power BI，夾在 0～總 TC（美花 2026-12-08）
+              const invalidSelf=false;
+              const selfTc=rawSelf!==null&&Number.isFinite(rawSelf)&&(rawSelf<0||rawSelf>totalTc)?Math.min(totalTc,Math.max(0,rawSelf)):readCount(excluded.value,where,'扣除第三方 TC');
               const vendors=[field(row,uberNames),field(row,pandaNames)].filter(x=>x.present);
               const vendorCounts=selfTc===null&&!invalidSelf?vendors.map(x=>readCount(x.value,where,x.name)):[];
               let thirdParty=invalidSelf?null:selfTc!==null?totalTc-selfTc:
@@ -6383,10 +6384,10 @@ async function opsArchiveScoreSourceFiles(pair){
 
 <script src="operations-calendar.js?v=20261113-v2q"></script>
 <script src="config/business-schema.js"></script>
-<script src="config/995-business.js?v=20261125-n1"></script>
+<script src="config/995-business.js?v=20261208-c1"></script>
 <script src="score-read-source.js"></script>
 <script src="operations-forecast.js?v=20261125-i1"></script>
-<script src="operations-metrics.js?v=20261125-i1"></script>
+<script src="operations-metrics.js?v=20261208-c1"></script>
 <script src="operations-summary.js?v=20261113-v2q"></script>
 <script src="operations-report.js?v=20261208-p2"></script>
 <script src="ops-a-reply.js?v=20261118-b6"></script><script src="operations-entry.js?v=20261117-a1"></script>
