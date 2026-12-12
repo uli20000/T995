@@ -13,6 +13,7 @@ window.CENTER_CONFIG = Object.freeze({
     "adminReturnReplies": true,
     "monthReplyGatewayReady": true,
     "archiveDedup": false,
-    "scoreRevisions": false
+    "scoreRevisions": false,
+    "scoreDailySummary": true
   }
 });
