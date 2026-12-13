@@ -33,7 +33,8 @@
   async function paged(table,columns,filter,order='record_date'){
     const rows=[];for(let offset=0;;offset+=1000){let q=filter(db.from(table).select(columns));if(order)q=q.order(order);if(table==='t995_score_import_rows')q=q.order('row_number');const result=await q.range(offset,offset+999);if(result.error)throw result.error;rows.push(...(result.data||[]));if(!result.data||result.data.length<1000)return rows;}
   }
-  async function loadDirectory(){if(state.stores.length)return;const result=await db.from('t995_restaurants').select('store_code,restaurant_name').eq('enabled',true).order('store_code');if(result.error)throw result.error;state.stores=result.data||[];state.catalog=new Map(state.stores.map(x=>[x.store_code,x]));}
+  // 餐廳目錄同一時間只讀一次（主畫面與比較期同時開始讀時共用）
+  async function loadDirectory(){if(state.stores.length)return;if(!state.directoryLoad)state.directoryLoad=(async()=>{const result=await db.from('t995_restaurants').select('store_code,restaurant_name').eq('enabled',true).order('store_code');if(result.error)throw result.error;state.stores=result.data||[];state.catalog=new Map(state.stores.map(x=>[x.store_code,x]));})().finally(()=>{state.directoryLoad=null;});return state.directoryLoad;}
   // 成績明細：每個匯入批次（id＋匯入時間）只下載一次，之後換週、換分頁直接重用。
   // 小批次依 row_count 合併成一個請求（每包約 1,000 筆），大批次按頁並行；同時最多 8 個請求。
   // 讀過的批次存在瀏覽器 IndexedDB（key 含網址、中心、登入者、批次 id、匯入時間；重匯後匯入時間不同自然失效），讀不到就走網路。
@@ -114,8 +115,19 @@
     return data.rowsLoad;
   }
   // 較晚開始的讀取已寫入快取時，較早開始、較晚回來的舊結果不再覆寫
-  async function loadRange(r,force=false,{orderOnly=false}={}){
-    const period=state.period,key=period+'|'+r.start+'|'+r.end+(orderOnly?'|order':''),stamp=state.cacheSeq=(state.cacheSeq||0)+1;if(!window.ScoreReadSource.enabled()&&!force&&state.cache.has(key))return state.cache.get(key);await loadDirectory();
+  // 同一期間同一時間只讀一次：主畫面、五期比較、切換分頁同時要同一期時共用同一個讀取（2026-12-13 方案 A）
+  async function loadRange(r,force=false,opts={}){
+    const key=state.period+'|'+r.start+'|'+r.end+(opts.orderOnly?'|order':'');
+    if(window.ScoreReadSource.enabled())return loadRangeNow(r,force,opts);
+    const loads=state.rangeLoads||(state.rangeLoads=new Map()),hit=loads.get(key);
+    if(hit&&(hit.force||!force))return hit.promise;
+    const promise=loadRangeNow(r,force,opts).finally(()=>{if(loads.get(key)?.promise===promise)loads.delete(key);});
+    loads.set(key,{promise,force});return promise;
+  }
+  async function loadRangeNow(r,force=false,{orderOnly=false}={}){
+    const period=state.period,key=period+'|'+r.start+'|'+r.end+(orderOnly?'|order':''),stamp=state.cacheSeq=(state.cacheSeq||0)+1;if(!window.ScoreReadSource.enabled()&&!force&&state.cache.has(key))return state.cache.get(key);
+    // 餐廳目錄和其他查詢同時讀，組資料前才等它
+    const directoryLoad=loadDirectory();directoryLoad.catch(()=>{});
     const monthRange=M.range(r.start,'month'),months=S.months(r.start,r.end);
     const firstWeek=fullWeek(r.start).start,lastWeek=fullWeek(r.end).start;
     const revisionSnapshot=await window.ScoreReadSource.load(db,window.OpsForecast.sampleStart(r.start),r.end);
@@ -136,12 +148,13 @@
       Promise.all(months.map(reference)),
       paged('t995_delay_orders','record_date,store_code,restaurant_name,order_number,status,reason,responded_at,created_at',q=>q.gte('record_date',r.start).lte('record_date',r.end),'record_date'),
       db.from('t995_operations_coupon_campaigns').select('*').lte('active_from',r.end).gte('active_to',r.start).order('active_from'),
-      paged('t995_feedback_import_rows','*',q=>q.in('source_type',['0800','4128','GES_COMMENT']).gte('record_date',r.start).lte('record_date',r.end),'record_date'),
+      // 0800 A 項回覆在每日意見讀完就接著讀，不等其他查詢
+      paged('t995_feedback_import_rows','*',q=>q.in('source_type',['0800','4128','GES_COMMENT']).gte('record_date',r.start).lte('record_date',r.end),'record_date').then(async rows=>{await attachAReplies(rows||[]);return rows;}),
       ['week','month'].includes(period)?paged('t995_feedback_import_rows','*',q=>q.eq('source_type','GES').lte('period_start',r.end).gte('period_end',r.start),'restaurant_name'):Promise.resolve([]),
       db.from('t995_weekly_metric_action_notes').select('*').gte('week_start',M.addDays(firstWeek,-7)).lte('week_start',lastWeek).order('week_start').order('metric_key'),
       window.OpsForecast.load(forecastDb,r.start,r.end,revisionSnapshot?{scoreBatches:revisionSnapshot.batches}:{})
     ]);
-    await attachAReplies(feedbackDaily||[]);
+    await directoryLoad;
     // 本期每日紀錄是「月初～期末」那次查詢的子集合，直接篩出，不另外再查一次
     if(monthReports.error)throw monthReports.error;const reports={data:(monthReports.data||[]).filter(x=>x.record_date>=r.start&&x.record_date<=r.end)};if(campaigns.error)throw campaigns.error;if(weeklyNotesResult.error)throw weeklyNotesResult.error;for(const x of references)if(x.error)throw x.error;
     const batches=M.latestBatches(rawBatches),loaded=revisionReport?revisionReport.rows:await rowsLoad,refs=references.map(x=>x.data||{});
@@ -158,7 +171,16 @@
     catch(e){console.warn('A 項回覆讀取失敗',e?.message||e);return;}
     for(const x of list){const a=map.get(x.id);x.a_reply=a&&a.status==='completed'?a:null;x.a_reply_status=a?.status==='completed'?'已回覆':a?'退回待重填':'待回覆';}
   }
-  function model(data,r){return M.build({...data,mapping:new Map(data.mapping.map(x=>[M.clean(x.restaurant_name),x.area_code])),catalog:state.catalog,...r});}
+  function buildModel(data,r){return M.build({...data,mapping:new Map(data.mapping.map(x=>[M.clean(x.restaurant_name),x.area_code])),catalog:state.catalog,...r});}
+  // 同一份資料、同一期間的計算結果記住，切分頁、重畫不重算（2026-12-13 方案 A）。
+  // 資料物件換掉（換期、重新整理）自然失效；日期跨日、目標值或餐廳目錄變動也重算。結果只供讀取。
+  const modelMemo=new WeakMap();
+  function model(data,r){
+    const key=[r.start,r.end,today(),state.catalog.size,JSON.stringify(targets)].join('|');
+    let memo=modelMemo.get(data);if(!memo)modelMemo.set(data,memo=new Map());
+    if(!memo.has(key)){memo.set(key,buildModel(data,r));if(memo.size>120)memo.delete(memo.keys().next().value);}
+    return memo.get(key);
+  }
   function previousRange(r,data=state.data){if(state.period==='day'){const report=(data?.reports||[]).find(x=>x.record_date===r.start),special=!!report&&(report.score_excluded||/特殊節日|國定假日|連假|停班課|颱風/.test(String(report.special_notes||'')));const dow=new Date(r.start+'T12:00:00Z').getUTCDay(),d=special?M.addDays(r.start,(6-dow+7)%7):M.addDays(r.start,-7);return {start:d,end:d,special};}if(state.period==='week')return fullWeek(M.addDays(r.start,-7));const d=addMonths(r.start,-1);return M.range(d,'month');}
   async function loadWeather(month){const key=String(month).slice(0,7),normalized=key+'-01';if(state.weather.has(key))return;const loads=state.weatherLoads||(state.weatherLoads=new Map());if(loads.has(key))return loads.get(key);const work=(async()=>{const result=await db.functions.invoke('t995-operations-weather',{body:{month:normalized}});if(result.error||result.data?.error)throw new Error(result.data?.error||'天氣資料無法讀取');state.weather.set(key,result.data);})();loads.set(key,work);try{return await work;}finally{if(loads.get(key)===work)loads.delete(key);}}
   const noWeather=()=>state.weatherLoading?'天氣讀取中…':'無天氣資料';
@@ -982,8 +1004,10 @@
     return [...map.values()].map(c=>({...c,centerScored:centerScoreDates.has(c.date)}));
   }
   // 預警與週報要看前幾週：所選期間最後一週往前 5 週（異常日要比前 4 個同星期）
+  // 洞察分頁（行動追蹤、餐廳頁、週報）要讀的 8 週期間；主畫面畫完後先在背景讀好
+  function insightSpan(r){const lastWeek=fullWeek(r.end),start=[M.addDays(lastWeek.start,-49),fullWeek(r.start).start].sort()[0];return {start,end:r.end};}
   async function insightContext(r){
-    const lastWeek=fullWeek(r.end),start=[M.addDays(lastWeek.start,-49),fullWeek(r.start).start].sort()[0],span={start,end:r.end};
+    const lastWeek=fullWeek(r.end),span=insightSpan(r);
     // 預警、影響度、週報、餐廳頁、行動追蹤只用到 ByOrder；不下載 8 週的 ByDate，資料量少約四成
     const data=await loadRange(span,false,{orderOnly:true});
     try{await weatherForRange(span);}catch(e){}
@@ -1675,12 +1699,16 @@
     state.fullExport=null;$('export').disabled=true;state.comparePending=false;state.weatherLoading=false;$('exportSheet')?.classList.add('hidden');
     status('讀取成績中…');
     try{
-      const data=await loadRange(r,force);
-      if(id!==state.request)return;
-      const pr=previousRange(r,data),period=state.period;
-      // 先顯示本期；前後各兩期、週營業額、天氣改在背景補，補完再重畫一次
+      const period=state.period;
+      // 前後各兩期和本期同時開始讀（不等本期畫完）；先顯示本期，比較期、週營業額、天氣補完再重畫一次（2026-12-13 方案 A）
       const spans=period==='day'?[]:[-2,-1,0,1,2].map(offset=>({offset,range:period==='week'?fullWeek(M.addDays(r.start,offset*7)):M.range(addMonths(r.start,offset),'month')}));
-      const timeline=spans.map(({offset,range:span})=>offset===0?{range:span,offset,data}:span.start>today()?{range:span,offset,data:null}:{range:span,offset,data:null,pending:true});
+      const mainLoad=loadRange(r,force);mainLoad.catch(()=>{});
+      const compareLoads=new Map(spans.filter(x=>x.offset!==0&&x.range.start<=today()).map(x=>{const p=loadRange(x.range,force);p.catch(()=>{});return [x.offset,p];}));
+      const data=await mainLoad;
+      if(state.ksLoad)await state.ksLoad;
+      if(id!==state.request)return;
+      const pr=previousRange(r,data);
+      const timeline=spans.map(({offset,range:span})=>offset===0?{range:span,offset,data}:span.start>today()?{range:span,offset,data:null}:{range:span,offset,data:null,pending:true,load:compareLoads.get(offset)});
       if(period==='week'){
         try{await readWeeklySales(timeline.filter(x=>x.offset===0),()=>id===state.request);}
         catch(e){if(id===state.request)$('biStatus').textContent='週 SSSG 讀取失敗：'+e.message;}
@@ -1700,7 +1728,7 @@
     const current=()=>id===state.request,weather=Promise.allSettled(S.months(r.start,r.end).map(loadWeather));
     const full=await Promise.all(timeline.map(async x=>{
       if(!x.pending)return x;
-      try{return {range:x.range,offset:x.offset,data:await loadRange(x.range,force)};}
+      try{return {range:x.range,offset:x.offset,data:await (x.load||loadRange(x.range,force))};}
       catch(error){return {range:x.range,offset:x.offset,data:null,error:error.message};}
     }));
     if(!current())return;
@@ -1712,6 +1740,8 @@
     if(!current())return;
     state.timeline=full;state.previous=full.find(x=>x.offset===-1)?.data||null;state.comparePending=false;state.weatherLoading=false;
     status('');
+    // 行動追蹤、餐廳頁、週報用的 8 週資料先在背景讀（只讀 ByOrder 彙總），點分頁時不用再等
+    loadRange(insightSpan(r),false,{orderOnly:true}).catch(()=>{});
     // 洞察分頁自己讀資料，且可能有編輯中的表單，不重畫
     if(!INSIGHT_TABS.has(resolveMetric(state.metric)||'sstg'))renderMetric(data,state.previous,r);
   }
@@ -1733,7 +1763,9 @@
       if(state.metric==='weekly')state.period='week';
       state.month=state.date.slice(0,7);
       $('dashboard').classList.remove('hidden');
-      if(KS)await KS.load(db);
+      // 目標值設定和成績同時讀，畫面前才等目標值
+      state.ksLoad=KS?Promise.resolve(KS.load(db)):null;state.ksLoad?.catch(()=>{});
+      loadDirectory().catch(()=>{});
       await loadReport();
     }catch(e){
       $('authMessage').classList.remove('hidden');
