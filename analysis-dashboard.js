@@ -99,7 +99,8 @@
     let summary=null;try{summary=await summaryLoad;}catch(e){console.warn('成績彙總讀取失敗，改讀逐單明細',e?.message||e);}
     const meta=new Map((summary?.meta||[]).map(x=>[x.batch_id,x])),byBatch=new Map();
     for(const x of summary?.rows||[]){const list=byBatch.get(x.batch_id)||[];list.push(M.summaryRow(x));byBatch.set(x.batch_id,list);}
-    const fallback=list.filter(b=>!M.summaryUsable(meta.get(b.id),b));
+    // 對帳表相符但實收彙總列缺漏（n 合計≠批次筆數）也走逐單退路
+    const fallback=list.filter(b=>!M.summaryUsable(meta.get(b.id),b,byBatch.get(b.id)||[]));
     let fallbackGroups=new Map();
     if(fallback.length){const rows=M.scopeData({rows:await fetchRows(fallback),batches:fallback}).rows;for(const g of M.summarizeRows(rows,fallback)){const x=fallbackGroups.get(g.batch_id)||[];x.push(g);fallbackGroups.set(g.batch_id,x);}}
     const fb=new Set(fallback.map(b=>b.id));
@@ -204,7 +205,7 @@
   function dailyStoreAnalytics(data,r){
     const source=baselineSource(data);
     const excluded=new Set(data.reports.filter(x=>x.score_excluded).map(x=>x.record_date)),stores=new Map(),byBatch=new Map(data.batches.map(b=>[b.id,b])),map=new Map(data.mapping.map(x=>[M.clean(x.restaurant_name),x.area_code]));
-    for(const g of M.groupsOf(data)){const b=byBatch.get(g.batch_id);if(!b||b.report_type!=='ByOrder'||!g.n||b.report_date<r.start||b.report_date>r.end||excluded.has(b.report_date))continue;const storeCode=String(g.store_code||''),catalog=state.catalog.get(storeCode),name=catalog?.restaurant_name||g.restaurant_name||'',storeKey=storeCode||M.clean(name);const key=b.report_date+'|'+storeKey;let item=stores.get(key);if(!item){item={key,date:b.report_date,storeCode,name,area:M.areaFor(M.groupRow(g),map,state.catalog),tc:0,prior:source.priorYear(name,b.report_date)};stores.set(key,item);}item.tc+=g.n;}
+    for(const g of M.groupsOf(data)){const b=byBatch.get(g.batch_id);const n=M.storeDayN(g);if(!b||b.report_type!=='ByOrder'||!n||b.report_date<r.start||b.report_date>r.end||excluded.has(b.report_date))continue;const storeCode=String(g.store_code||''),catalog=state.catalog.get(storeCode),name=catalog?.restaurant_name||g.restaurant_name||'',storeKey=storeCode||M.clean(name);const key=b.report_date+'|'+storeKey;let item=stores.get(key);if(!item){item={key,date:b.report_date,storeCode,name,area:M.areaFor(M.groupRow(g),map,state.catalog),tc:0,prior:source.priorYear(name,b.report_date)};stores.set(key,item);}item.tc+=n;}
     for(const date of S.dates(r.start,r.end)){if(excluded.has(date))continue;const pbi=M.powerBiDay(source,date);if(!pbi)continue;const keep=new Set(pbi.missing.map(m=>date+'|'+(m.code||M.clean(m.name))));for(const k of [...stores.keys()])if(k.startsWith(date+'|')&&!keep.has(k))stores.delete(k);for(const s of pbi.stores){const storeKey=s.code||M.clean(s.name);stores.set(date+'|'+storeKey,{key:date+'|'+storeKey,date,storeCode:s.code,name:s.name,area:s.area,tc:s.tc,prior:source.priorYear(s.name,date)});}}
     return [...stores.values()];
   }
@@ -584,9 +585,9 @@
   // 中心 D7／D25（非第三方、中心內、Y／N）：由彙總列加總，與逐單 analysisOrders 篩選相同
   function centerFlags(data,r){
     const byBatch=new Map(data.batches.map(b=>[b.id,b])),excluded=new Set(data.reports.filter(x=>x.score_excluded).map(x=>x.record_date)),out={d7Y:0,d7N:0,d25Y:0,d25N:0};
-    for(const g of M.groupsOf(data)){const b=byBatch.get(g.batch_id);if(!b||b.report_type!=='ByOrder'||!g.n||b.report_date<r.start||b.report_date>r.end||excluded.has(b.report_date))continue;
+    for(const g of M.groupsOf(data)){const b=byBatch.get(g.batch_id);if(!b||b.report_type!=='ByOrder'||!M.cellN(g)||b.report_date<r.start||b.report_date>r.end||excluded.has(b.report_date))continue;
       const code=String(g.store_code||''),name=g.restaurant_name||state.catalog.get(code)?.restaurant_name||'未分類餐廳';if(!M.inCenterTotal(code,name))continue;
-      out.d7Y+=M.flagY(g,'d7');out.d7N+=M.flagN(g,'d7');out.d25Y+=M.flagY(g,'d25');out.d25N+=M.flagN(g,'d25');}
+      out.d7Y+=M.cellY(g,'d7');out.d7N+=M.cellNo(g,'d7');out.d25Y+=M.cellY(g,'d25');out.d25N+=M.cellNo(g,'d25');}
     return out;
   }
   function trackingStats(data,r){
@@ -953,12 +954,12 @@
     // 由彙總列（依原逐單順序）建立店日格，與逐單 analysisOrders 結果相同
     const byBatch=new Map(data.batches.map(b=>[b.id,b])),skip=new Set(data.reports.filter(x=>x.score_excluded).map(x=>x.record_date)),areaMap=new Map(data.mapping.map(x=>[M.clean(x.restaurant_name),x.area_code]));
     for(const g of M.groupsOf(data)){
-      const b=byBatch.get(g.batch_id);if(!b||b.report_type!=='ByOrder'||!g.n||b.report_date<r.start||b.report_date>r.end||skip.has(b.report_date))continue;
+      const b=byBatch.get(g.batch_id),n=M.cellN(g);if(!b||b.report_type!=='ByOrder'||!n||b.report_date<r.start||b.report_date>r.end||skip.has(b.report_date))continue;
       const code=String(g.store_code||''),o={code,name:g.restaurant_name||state.catalog.get(code)?.restaurant_name||'未分類餐廳',area:M.areaFor(M.groupRow(g),areaMap,state.catalog)};
       const c=getCell(b.report_date,o),list=byDate.get(b.report_date)||[];
-      list.push({store_code:o.code,restaurant_name:o.name,area_code:o.area,n:g.n,nFa:g.n_fa});
+      list.push({store_code:o.code,restaurant_name:o.name,area_code:o.area,n,nFa:M.cellFa(g)});
       byDate.set(b.report_date,list);
-      c.d7Y+=M.flagY(g,'d7');c.d7N+=M.flagN(g,'d7');c.d25Y+=M.flagY(g,'d25');c.d25N+=M.flagN(g,'d25');
+      c.d7Y+=M.cellY(g,'d7');c.d7N+=M.cellNo(g,'d7');c.d25Y+=M.cellY(g,'d25');c.d25N+=M.cellNo(g,'d25');
     }
     const source=baselineSource(data),excludedDays=new Set(data.reports.filter(x=>x.score_excluded).map(x=>x.record_date));
     const orderDays=new Set(data.batches.filter(b=>b.report_type==='ByOrder').map(b=>b.report_date)),centerScoreDates=new Set();

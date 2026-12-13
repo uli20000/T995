@@ -62,14 +62,24 @@
   // QT 另記不去重、含負值版本（qt_all_*，storeAnalytics 用）；資料庫遇到這些差異會標 irregular 改走退路。
   function summaryTime(value){const s=String(value??'').trim();if(!s||s==='-'||s==='—')return null;const m=s.match(/^(\d{4}-\d{2}-\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?/);if(!m)return null;return Date.parse(m[1]+'T'+m[2]+':'+m[3]+':'+(m[4]||'00')+'+08:00');}
   function summaryGroup(b,row,ac){return {batch_id:b.id,report_date:b.report_date,report_type:b.report_type,store_code:row.store_code??null,restaurant_name:row.restaurant_name??null,ac,first_row:row.row_number,
-    n:0,n_fa:0,d7_y:0,d7_n:0,d25_y:0,d25_n:0,d7t_y:0,d7t_n:0,d25t_y:0,d25t_n:0,late_y:0,late_n:0,qt_sum:0,qt_n:0,qt_all_sum:0,qt_all_n:0,d7_sec:0,d7_time_n:0,d25_sec:0,d25_time_n:0};}
+    n:0,n_fa:0,d7_y:0,d7_n:0,d25_y:0,d25_n:0,d7t_y:0,d7t_n:0,d25t_y:0,d25t_n:0,ds_n:0,c_n:0,c_fa:0,c_d7_y:0,c_d7_n:0,c_d25_y:0,c_d25_n:0,late_y:0,late_n:0,qt_sum:0,qt_n:0,qt_all_sum:0,qt_all_n:0,d7_sec:0,d7_time_n:0,d25_sec:0,d25_time_n:0};}
   function summarizeRows(rows,batches){
-    const byBatch=new Map((batches||[]).map(b=>[b.id,b])),groups=new Map(),seen=new Set();
+    const byBatch=new Map((batches||[]).map(b=>[b.id,b])),groups=new Map(),seen=new Set(),seenStore=new Set(),seenCell=new Set();
     const get=(b,row,ac)=>{const k=[b.id,row.store_code??'\u0000',row.restaurant_name??'\u0000',ac===null||ac===undefined?'\u0000':typeof ac+':'+String(ac)].join('\u0001');let g=groups.get(k);if(!g)groups.set(k,g=summaryGroup(b,row,ac??null));return g;};
     for(const row of rows||[]){
       const b=byBatch.get(row.batch_id);if(!b)continue;const p=row.payload||{},byOrder=b.report_type==='ByOrder';
       const g=get(b,row,byOrder?p.AC:null);
       if(!byOrder){const qt=number(p.QT);if(qt!==null){g.qt_all_sum+=qt;g.qt_all_n++;}}
+      else{
+        // 店日口徑（舊 dailyStoreAnalytics／analysisOrders）：同日「同店」才去重，跨店同訂單鍵各算一筆
+        const code=String(row.store_code||''),ks=b.report_date+'|'+(code||clean(row.restaurant_name||''))+'|'+(row.order_number||row.row_number);
+        if(!seenStore.has(ks)){seenStore.add(ks);g.ds_n++;}
+        const kc=b.report_date+'|'+code+'|'+(String(row.order_number||'').trim()||'#'+row.row_number);
+        if(!seenCell.has(kc)){seenCell.add(kc);g.c_n++;
+          if(String(p['自動/手動']||'').trim()==='第三方')g.c_fa++;
+          else for(const [field,k] of [['D7','c_d7'],['D25','c_d25']]){const v=String(p[field]||'').trim().toUpperCase();if(v==='Y')g[k+'_y']++;if(v==='N')g[k+'_n']++;}
+        }
+      }
       const key=b.report_date+'|'+b.report_type+'|'+(row.order_number||row.row_number);if(seen.has(key))continue;seen.add(key);
       g.n++;
       if(byOrder){
@@ -91,12 +101,18 @@
   // 資料庫彙總列（數字欄位轉 Number）
   const SUMMARY_NUMBERS=['first_row','n','n_fa','d7_y','d7_n','d25_y','d25_n','late_y','late_n','qt_sum','qt_n','d7_sec','d7_time_n','d25_sec','d25_time_n'];
   function summaryRow(x){const g={batch_id:x.batch_id,report_date:x.report_date,report_type:x.report_type,store_code:x.store_code??null,restaurant_name:x.restaurant_name??null,ac:x.ac??null};for(const k of SUMMARY_NUMBERS)g[k]=Number(x[k])||0;return g;}
-  // 彙總可用＝批次匯入時間與筆數相符、無重複鍵、無特殊格式
-  function summaryUsable(meta,batch){return !!meta&&!!batch&&String(meta.imported_at)===String(batch.imported_at)&&Number(meta.row_count)===Number(batch.row_count)&&Number(meta.source_rows)===Number(batch.row_count)&&Number(meta.dup_keys)===0&&Number(meta.irregular)===0;}
+  // 彙總可用＝批次匯入時間與筆數相符、無重複鍵、無特殊格式；有給實收彙總列（groups）時，n 合計也要等於批次筆數（缺列就走逐單退路）
+  function summaryUsable(meta,batch,groups){
+    if(!(!!meta&&!!batch&&String(meta.imported_at)===String(batch.imported_at)&&Number(meta.row_count)===Number(batch.row_count)&&Number(meta.source_rows)===Number(batch.row_count)&&Number(meta.dup_keys)===0&&Number(meta.irregular)===0))return false;
+    if(groups===undefined)return true;
+    let n=0;for(const g of groups||[])n+=Number(g.n)||0;return n===Number(batch.row_count);
+  }
   const groupCache=new WeakMap();
   function groupsOf(data){if(data.groups)return data.groups;const rows=data.rows||[];if(!groupCache.has(rows))groupCache.set(rows,summarizeRows(rows,data.batches||[]));return groupCache.get(rows);}
   const groupRow=g=>({store_code:g.store_code,restaurant_name:g.restaurant_name,payload:{AC:g.ac}});
   const flagY=(g,k)=>g[k+'t_y']??g[k+'_y'],flagN=(g,k)=>g[k+'t_n']??g[k+'_n'];
+  // 店日口徑的筆數／第三方／D7／D25：逐單彙總有另記（跨店同訂單鍵各算一筆）；資料庫彙總保證無重複鍵，與 n 相同
+  const storeDayN=g=>g.ds_n??g.n,cellN=g=>g.c_n??g.n,cellFa=g=>g.c_fa??g.n_fa,cellY=(g,k)=>g['c_'+k+'_y']??flagY(g,k),cellNo=(g,k)=>g['c_'+k+'_n']??flagN(g,k);
   // 該日 Power BI 單量：日期有任一在範圍內餐廳的 Power BI 列才採用。
   // 缺列的餐廳不推定為 0，交給 buildOrders 用該店 DMS 補並標暫估（missing）。
   // 全店皆 0（可疑匯出）、同鍵衝突或缺自送數時不採用，退回 DMS。
@@ -402,7 +418,7 @@
   const api={BUSINESS,AREAS,AC_ASSIGNMENTS,HISTORICAL_AC_ASSIGNMENTS,SCOPE_EFFECTIVE_DATE,REMOVED_STORES,storeInScope,areasForDate,
     acAssignmentsForDate,scopeData,NON_DELIVERY_STORES,GROWTH,FORECAST_TPLH,number,ratio,clean,duration,addDays,range,dates,weeks,
     latestBatches,areaFor,inCenterTotal,powerBiDay,orderVolume,centerDelayRows,dailySales,salesSssg,compareSales,build,buildHours,
-    summarizeRows,summaryRow,summaryUsable,groupsOf,groupRow,flagY,flagN,summaryTime};
+    summarizeRows,summaryRow,summaryUsable,groupsOf,groupRow,flagY,flagN,storeDayN,cellN,cellFa,cellY,cellNo,summaryTime};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.OpsMetrics=api;
 })(typeof window!=='undefined'?window:globalThis);
 
