@@ -1,3 +1,4 @@
+@layer legacy{
 /* Explicit site modes avoid relying on an extension to resume after unlocking. */
 html[data-display-mode="light"],html[data-display-mode="light"] *{color-scheme:only light!important}
 html[data-display-mode="dark"],html[data-display-mode="dark"] *{color-scheme:dark!important}
@@ -6,7 +7,7 @@ html[data-display-mode="dark"] body{background:#17191d;color:#f1f1f1}
 html[data-display-mode="dark"] :is(header,.toolbar,.periods,.week-tabs,.metric-tabs button,.back,.score-board,.analysis-panel,.metric-card,.summary-card,.admin-mode-btn,.action-btn,.ops-entry-date-toolbar,.ops-mini-tabs,.ops-tab,.ops-toggle,.ops-upload-block,.ops-history-fold,.ops-month-fold,.ops-ac-summary-card,.ops-ac-summary-row,.ops-rank-row,.ops-report-card,.ops-store-choices button,.ops-week-tab,.ops-score-heading button,.ops-global-date-toolbar button,.ops-global-date-toolbar a,.date-display,.ops-return-btn,input,select,textarea,output,table){background:#22262b;color:#f1f1f1;border-color:#4b5058}
 html[data-display-mode="dark"] :is(th,thead,tfoot,.ops-help,.ops-labor-grid output,.ops-month-hours th:first-child,.period-picker,.notice,.weather-cell){background:#2c3138;color:#f1f1f1;border-color:#4b5058}
 html[data-display-mode="dark"] :is(.ops-ac-summary-row,.ops-rank-row,.ops-report-warnings){background:#2c3138;color:#f1f1f1}
-html[data-display-mode="dark"] :is(button.active,.ops-tab.active,.ops-toggle.selected,.ops-week-tab.active,.primary){background:#b51b35!important;color:#fff!important;border-color:#b51b35!important}
+html[data-display-mode="dark"] :is(button.active:not(.tabbar-item),.ops-tab.active,.ops-toggle.selected,.ops-week-tab.active,.primary){background:#b51b35!important;color:#fff!important;border-color:#b51b35!important}
 html[data-display-mode="dark"] :is(input,select,textarea)::placeholder{color:#b8b4ad}
 [data-display-mode-toggle]{font-size:22px!important;line-height:1!important;min-width:44px!important;width:44px;min-height:44px;padding:7px!important;flex:0 0 44px}
 [data-display-mode-toggle]:focus-visible{outline:3px solid var(--red);outline-offset:3px}
@@ -44,3 +45,4 @@ html[data-display-mode="dark"] .admin-session-bar{background:#22262b;border-bott
 /* B06：五期趨勢圖的刻度、數值、日期文字與格線在夜間要看得清楚 */
 html[data-display-mode="dark"] .line-chart svg text{fill:#d6d2cb}
 html[data-display-mode="dark"] .line-chart svg line[stroke="#dedede"]{stroke:#4b5058}
+}

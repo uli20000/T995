@@ -1,3 +1,4 @@
+@layer legacy{
 #opsModePage .ops-section{max-width:1120px;margin-left:auto;margin-right:auto}
 #opsModePage h3,#opsModePage label,#opsModePage th,#opsModePage td,#opsModePage input,#opsModePage output{text-align:center}
 #opsModePage .ops-tabs{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
@@ -348,3 +349,4 @@ html[data-display-mode="dark"] .ops-exclude-switch input:checked~.ops-sw-text .o
 .ops-area-table.ops-hours-only{max-width:520px;margin:0 auto;table-layout:auto}
 .ops-area-table.ops-hours-only th,.ops-area-table.ops-hours-only td{width:50%!important;max-width:none}
 @media(max-width:600px){.ops-area-table.ops-hours-only tr{grid-template-columns:1fr!important}}
+}

@@ -1,3 +1,4 @@
+@layer legacy{
 /* 後台外框（UI 改版第 1 步）：側欄＋頂部列＋日夜模式 tokens。規格 docs/UI-REDESIGN-SPEC.md */
 :root{
   --ui-font:"Microsoft JhengHei","微軟正黑體","PingFang TC","Noto Sans TC",sans-serif;
@@ -242,3 +243,4 @@ html[data-display-mode=dark] .scope-note{background:#3A2F14;color:#E3B341}
 @media (min-width:1101px){#uiOverviewPage .uo-day .uo-card{height:288px}#uiOverviewPage .uo-grid2.uo-pend .uo-card{height:212px}#uiOverviewPage .uo-pend .uo-pend-go{margin-top:2px}}
 .uo-tie{font-weight:500;color:var(--ui-faint);margin-left:4px}
 @media (min-width:1101px){#uiOverviewPage .uo-pend .uo-card{position:relative}#uiOverviewPage .uo-pend .uo-pend-go{position:absolute;top:11px;right:14px;margin:0;font-size:12px}}
+}

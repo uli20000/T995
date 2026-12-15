@@ -31,8 +31,8 @@
       '<section class="us-card us-queue"><h2>待辦檔案</h2><p class="us-empty us-queue-empty">尚未選擇檔案</p><div class="us-list"></div><button type="button" class="us-clear" hidden>清空待辦檔案</button><div class="us-done" hidden><h3>最近已匯入</h3><ul></ul></div></section>'+
     '</div>'+
     '<section class="us-card us-workspace" id="uploadWorkspace"><h2>核對與匯入</h2><p id="uploadWorkspaceStatus" class="us-ws-status" role="status"></p><p class="us-empty us-ws-empty">在待辦檔案按「開啟核對」後，預覽比對與匯入結果會留在這裡。</p><div class="us-slot"></div></section>';
-  const trigger=document.createElement('button');trigger.type='button';trigger.className='ui-item us-trigger';
-  trigger.innerHTML='<span class="ui-ic" aria-hidden="true">📤</span><span class="ui-label">檔案上傳</span>';
+  const trigger=document.createElement('button');trigger.type='button';trigger.className='ui-item nav-item us-trigger';
+  trigger.innerHTML='<span class="ui-ic" aria-hidden="true">'+((window.MI||{}).upload||'')+'</span><span class="ui-label">檔案上傳</span>';
   trigger.setAttribute('aria-controls',page.id);trigger.setAttribute('aria-expanded','false');
   side.append(trigger);main.append(page);
   const slot=page.querySelector('.us-slot');
@@ -49,14 +49,14 @@
   function setPage(open,{restoreTitle=true,focus=true}={}){
     if(open&&!gateOpen())return;
     if(open===!page.hidden)return;
-    page.hidden=!open;main.classList.toggle('us-page-open',open);trigger.classList.toggle('active',open);trigger.setAttribute('aria-expanded',String(open));
+    page.hidden=!open;main.classList.toggle('us-page-open',open);trigger.classList.toggle('active',open);trigger.setAttribute('aria-expanded',String(open));if(open)trigger.setAttribute('aria-current','page');else trigger.removeAttribute('aria-current');
     const title=E('uiPageTitle');
     if(open){
       pageTitle=title?.textContent||'';if(title)title.textContent='檔案上傳';
-      pageActive=[...side.querySelectorAll('.ui-nav .ui-item.active')];pageActive.forEach(x=>x.classList.remove('active'));
+      pageActive=[...side.querySelectorAll('.ui-nav .ui-item.active')];pageActive.forEach(x=>{x.classList.remove('active');x.removeAttribute('aria-current');});
       closeMore();attachBorrowed();scrollTo(0,0);if(focus)page.querySelector('h1').focus({preventScroll:true});
     }else{
-      detachBorrowed();if(restoreTitle){if(title)title.textContent=pageTitle;pageActive.forEach(x=>x.classList.add('active'));}pageActive=[];scrollTo(0,0);
+      detachBorrowed();if(restoreTitle){if(title)title.textContent=pageTitle;pageActive.forEach(x=>{x.classList.add('active');x.setAttribute('aria-current','page');});}pageActive=[];scrollTo(0,0);
     }
   }
   trigger.onclick=()=>setPage(page.hidden);

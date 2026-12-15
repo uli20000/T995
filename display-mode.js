@@ -19,7 +19,9 @@
     document.documentElement.style.colorScheme = light ? 'only light' : 'dark';
     meta.content = light ? 'only light' : 'dark';
     document.querySelectorAll('[data-display-mode-toggle]').forEach(button => {
-      button.textContent = light ? '☀️' : '🌙';
+      const icon = window.MI && (light ? window.MI.sun : window.MI.moon);
+      if (icon && button.hasAttribute('data-icon-only')) button.innerHTML = icon; // 後台換成 Master Icons；前台維持原圖示
+      else button.textContent = light ? '☀️' : '🌙';
       button.setAttribute('aria-pressed', String(!light));
       button.setAttribute('aria-label', light ? '目前為日間模式，切換夜間模式' : '目前為夜間模式，切換日間模式');
       button.title = light ? '日間模式｜點擊切換夜間' : '夜間模式｜點擊切換日間';

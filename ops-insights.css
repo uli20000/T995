@@ -1,3 +1,4 @@
+@layer legacy{
 .ins-signals:not([hidden]){display:contents}
 /* 儀表板 v2｜B 組（預警、影響度排名、週報草稿）。顏色沿用 analysis.html 的變數，夜間模式跟著切換。 */
 .metric-upload-row{grid-template-columns:repeat(5,minmax(0,1fr))}
@@ -144,7 +145,7 @@ html[data-display-mode=dark] .sf-tag.warn{background:transparent;color:#d29922}h
 /* 儀表板 v2｜E1 手機版：分頁按鈕兩欄、表格在框內左右滑 */
 @media(max-width:760px){
   .metric-upload-row{display:flex!important;gap:6px;overflow-x:auto;-webkit-overflow-scrolling:touch;scroll-snap-type:x proximity;padding-bottom:4px;margin:8px 0}
-  .metric-upload-row .metric-tabs button{flex:0 0 auto;width:auto!important;min-height:40px!important;padding:6px 14px!important;white-space:nowrap;scroll-snap-align:start;font-size:14px!important}
+  .metric-upload-row .metric-tabs button{flex:0 0 auto;width:auto!important;min-height:40px!important;padding:6px 14px;white-space:nowrap;scroll-snap-align:start;font-size:14px}
   .ins-head{grid-template-columns:repeat(2,minmax(0,1fr))}
   .ins-m b{font-size:22px}
   #metricContent .scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
@@ -193,4 +194,5 @@ html[data-display-mode="dark"] .wk-reason{color:#9cc2ff}
   .metric-upload-row{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:6px;padding-bottom:4px;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;scrollbar-width:none}
   .metric-upload-row::-webkit-scrollbar{display:none}
   .metric-upload-row .metric-tabs button,.metric-upload-row .bi-upload-button{flex:0 0 auto;width:auto;min-height:40px;padding:6px 12px;font-size:14px;white-space:nowrap;scroll-snap-align:start}
+}
 }

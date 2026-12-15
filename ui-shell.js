@@ -10,26 +10,27 @@
   if(document.body.dataset.uiShell)return;
   document.body.dataset.uiShell='1';
   const biz=window.CenterBusinessConfig||{};
+  const icon=k=>(window.MI||{})[k]||'';// Master Icons（master-icons.js）
 
   // mode：showAdminMode 的模式；tab：營運頁分頁（data-ops-tab）
   const NAV=[
-    {key:'home',label:'總覽',ic:'🏠',mode:'home'},
+    {key:'home',label:'總覽',ic:'home',mode:'home'},
     {group:'營運'},
-    {key:'ops:scores',label:'每日工時',ic:'📥',mode:'ops',tab:'scores',sub:true},
-    {key:'ops:delay',label:'等餐紀錄',ic:'⏱️',mode:'ops',tab:'delay',sub:true},
-    {key:'ops:line',label:'劃線簽名',ic:'✍️',mode:'ops',tab:'line',sub:true},
-    {key:'ops:a0800',label:'A 項回饋',ic:'📝',mode:'ops',tab:'a0800',sub:true},
-    {key:'analysis',label:'分析儀表板',ic:'📈',href:'analysis.html',sub:true},
+    {key:'ops:scores',label:'每日工時',ic:'clock',mode:'ops',tab:'scores',sub:true},
+    {key:'ops:delay',label:'等餐紀錄',ic:'timer',mode:'ops',tab:'delay',sub:true},
+    {key:'ops:line',label:'劃線簽名',ic:'signature',mode:'ops',tab:'line',sub:true},
+    {key:'ops:a0800',label:'A 項回饋',ic:'reply',mode:'ops',tab:'a0800',sub:true},
+    {key:'analysis',label:'分析儀表板',ic:'chart',href:'analysis.html',sub:true},
     {group:'車隊與設備'},
-    {key:'vehicle',label:'車輛／巡檢',ic:'🛵',btn:'vehicleModeBtn',sub:true},
-    {key:'battery',label:'電池／紀錄器',ic:'🔋',btn:'batteryModeBtn',sub:true},
+    {key:'vehicle',label:'車輛／巡檢',ic:'bike',btn:'vehicleModeBtn',sub:true},
+    {key:'battery',label:'電池／紀錄器',ic:'battery',btn:'batteryModeBtn',sub:true},
     {group:'人員'},
-    {key:'roster',label:'在職名單',ic:'👥',btn:'rosterModeBtn',sub:true},
-    {key:'shift',label:'指休',ic:'🗓️',btn:'shiftModeBtn',sub:true},
-    {key:'defensive',label:'防禦駕駛',ic:'🛡️',btn:'defensiveModeBtn',sub:true},
-    {key:'survey',label:'意向調查',ic:'📋',btn:'surveyModeBtn',sub:true},
+    {key:'roster',label:'在職名單',ic:'users',btn:'rosterModeBtn',sub:true},
+    {key:'shift',label:'指休',ic:'calendar',btn:'shiftModeBtn',sub:true},
+    {key:'defensive',label:'防禦駕駛',ic:'shield',btn:'defensiveModeBtn',sub:true},
+    {key:'survey',label:'意向調查',ic:'survey',btn:'surveyModeBtn',sub:true},
     {group:'設定'},
-    {key:'analysis:targets',label:'目標值',ic:'⚙️',href:'analysis.html#tab=targets',sub:true}
+    {key:'analysis:targets',label:'目標值',ic:'settings',href:'analysis.html#tab=targets',sub:true}
   ].filter(n=>n.key!=='ops:a0800'||window.CENTER_CONFIG?.features?.monthReplyGatewayReady===true);
   const TITLES=Object.fromEntries(NAV.filter(n=>n.key).map(n=>[n.key,n.label]));
 
@@ -52,21 +53,21 @@
   document.body.classList.add('ui-shell-body',isAdmin?'ui-page-admin':'ui-page-analysis');
 
   const center=(window.CENTER_CONFIG&&window.CENTER_CONFIG.center)||biz.center||'';
-  side.innerHTML='<div class="ui-brand"><span class="ui-logo">KFC</span><div><b>'+(biz.centerName||'外送中心')+'</b><small>T'+center+' 管理後台</small></div></div><nav class="ui-nav"></nav>';
+  side.innerHTML='<div class="ui-brand"><span class="ui-logo">KFC</span><div><b>'+(biz.centerName||'外送中心')+'</b><small>T'+center+' 管理後台</small></div></div><nav class="ui-nav nav" aria-label="後台選單"></nav>';
   const nav=side.querySelector('.ui-nav');
   for(const n of NAV){
-    if(n.group){const g=document.createElement('div');g.className='ui-group';g.textContent=n.group;nav.appendChild(g);continue;}
+    if(n.group){const g=document.createElement('div');g.className='ui-group nav-label';g.textContent=n.group;nav.appendChild(g);continue;}
     const link=n.href||!isAdmin;
     const el=document.createElement(link?'a':'button');
-    el.className='ui-item'+(n.sub?' ui-sub':'');el.dataset.uiKey=n.key;el.title=n.label;
+    el.className='ui-item nav-item'+(n.sub?' ui-sub':'');el.dataset.uiKey=n.key;el.title=n.label;
     if(link)el.href=n.href||('admin.html#ui='+n.key);else el.type='button';
-    el.innerHTML='<span class="ui-ic" aria-hidden="true">'+n.ic+'</span><span class="ui-label">'+n.label+'</span>';
+    el.innerHTML='<span class="ui-ic" aria-hidden="true">'+icon(n.ic)+'</span><span class="ui-label">'+n.label+'</span>';
     if(!link)el.addEventListener('click',()=>go(n));
     nav.appendChild(el);
   }
 
-  const env=(window.CENTER_CONFIG&&window.CENTER_CONFIG.environment)==='test'?'<span class="ui-env">測試環境</span>':'';
-  top.innerHTML='<button type="button" class="ui-collapse" aria-label="收合側欄" title="收合側欄">☰</button><span class="ui-title" id="uiPageTitle"></span><span class="ui-spacer"></span>'+env+'<button type="button" class="ui-theme" data-display-mode-toggle aria-pressed="false">☀️</button>';
+  const env=(window.CENTER_CONFIG&&window.CENTER_CONFIG.environment)==='test'?'<span class="ui-env badge badge-lg badge-warning">測試環境</span>':'';
+  top.innerHTML='<button type="button" class="ui-collapse btn btn-square" aria-label="收合側欄" title="收合側欄">'+icon('menu')+'</button><span class="ui-title" id="uiPageTitle"></span><span class="ui-spacer"></span>'+env+'<button type="button" class="ui-theme btn btn-square" data-display-mode-toggle data-icon-only aria-pressed="false"></button>';
   const session=E('adminSessionBar');if(session)top.appendChild(session);
   top.querySelector('.ui-collapse').addEventListener('click',()=>{
     const narrow=matchMedia('(max-width:1100px)').matches;
@@ -74,16 +75,16 @@
   });
 
   // 手機（≤760px，儀表板 v2 E1）：底部三個分頁（儀表板內的工具只在頁內分頁列，不重複放）；「更多」打開完整選單，選了項目就收起
-  const tabbar=document.createElement('nav');tabbar.className='ui-tabbar';tabbar.setAttribute('aria-label','手機分頁');
-  const TABS=[['home','🏠','總覽',isAdmin?null:'admin.html'],['analysis','📈','儀表板',isAnalysis?null:'analysis.html'],['more','☰','更多',null]];
-  tabbar.innerHTML=TABS.map(([k,ic,l,href])=>(href?'<a href="'+href+'"':'<button type="button"')+' data-tab="'+k+'"'+(k==='more'?' aria-expanded="false"':'')+'><span aria-hidden="true">'+ic+'</span>'+l+(href?'</a>':'</button>')).join('');
+  const tabbar=document.createElement('nav');tabbar.className='ui-tabbar tabbar';tabbar.setAttribute('aria-label','手機分頁');
+  const TABS=[['home','home','總覽',isAdmin?null:'admin.html'],['analysis','chart','儀表板',isAnalysis?null:'analysis.html'],['more','menu','更多',null]];
+  tabbar.innerHTML=TABS.map(([k,ic,l,href])=>(href?'<a href="'+href+'"':'<button type="button"')+' class="tabbar-item" data-tab="'+k+'"'+(k==='more'?' aria-expanded="false"':'')+'>'+icon(ic)+'<span class="tabbar-label">'+l+'</span>'+(href?'</a>':'</button>')).join('');
   frame.after(tabbar);
   const setMore=open=>{frame.classList.toggle('ui-more-open',open);tabbar.querySelector('[data-tab="more"]').setAttribute('aria-expanded',String(open));};
   tabbar.addEventListener('click',e=>{const t=e.target.closest('[data-tab]');if(!t)return;const k=t.dataset.tab;if(k==='more'){setMore(!frame.classList.contains('ui-more-open'));return;}setMore(false);if(k==='home'&&isAdmin)go(NAV[0]);});
   nav.addEventListener('click',e=>{if(e.target.closest('.ui-item'))setMore(false);});
   function mark(key){
     tabbar.querySelectorAll('[data-tab]').forEach(t=>{const on=t.dataset.tab===key;t.classList.toggle('active',on);if(t.tagName==='A'||t.dataset.tab==='home'){if(on)t.setAttribute('aria-current','page');else t.removeAttribute('aria-current');}});
-    nav.querySelectorAll('.ui-item').forEach(b=>b.classList.toggle('active',b.dataset.uiKey===key));
+    nav.querySelectorAll('.ui-item').forEach(b=>{const on=b.dataset.uiKey===key;b.classList.toggle('active',on);if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
     const t=E('uiPageTitle');if(t)t.textContent=TITLES[key]||'';
   }
   if(isAnalysis){mark(location.hash==='#tab=targets'?'analysis:targets':'analysis');addEventListener('hashchange',()=>mark(location.hash==='#tab=targets'?'analysis:targets':'analysis'));window.UiShell={mark};return;}

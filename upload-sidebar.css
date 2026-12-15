@@ -1,3 +1,4 @@
+@layer legacy{
 /* 檔案上傳：側欄最下方按鈕 → 獨立上傳頁（佔主內容區，側欄與頂部列保留） */
 .ui-side:has(.us-trigger){display:flex;flex-direction:column}.ui-side:has(.us-trigger) .ui-nav{flex:1}
 .ui-side .us-trigger{margin-top:16px;flex-shrink:0;border:1px solid var(--ui-line);background:var(--ui-card);position:sticky;bottom:0}
@@ -78,3 +79,4 @@
 .us-done h3{margin:0 0 6px;font-size:15px;font-weight:800}
 .us-done ul{margin:0;padding:0;list-style:none;display:grid;gap:4px}
 .us-done li{font-size:13px;line-height:1.5;color:var(--ui-muted);overflow-wrap:anywhere}
+}

@@ -6,6 +6,7 @@
   const content=document.querySelector('#adminApp .ui-content');
   if(!content||!window.OpsReport?.overview)return;
   const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const icon=k=>(window.MI||{})[k]||'';
   const num=(v,d=0)=>v===null||v===undefined||Number.isNaN(v)?null:Number(v).toLocaleString('zh-TW',{minimumFractionDigits:d,maximumFractionDigits:d});
   const pct=v=>v===null||v===undefined?null:num(v*100,1)+'%';
   // 目標與分析儀表板一致（analysis-dashboard.js）
@@ -39,12 +40,12 @@
   const sync=()=>{sharedDate.set(date,period);if(window.OpsDateControl)window.OpsDateControl.set(date,period,false);};
 
   const page=document.createElement('section');page.id='uiOverviewPage';page.className='ui-overview';
-  page.innerHTML='<div class="uo-head"><h1 id="uoTitle">營運成績</h1><div class="uo-date"><span class="uo-period" role="group" aria-label="期間">'+['day','week','month'].map(p=>'<button type="button" data-p="'+p+'">'+PLABEL[p]+'</button>').join('')+'</span><button type="button" data-d="-1" aria-label="上一期">‹</button><label class="date-display"><b id="uoDate"></b><input id="uoDatePick" type="date" aria-label="選擇日期"></label><button type="button" data-d="1" aria-label="下一期">›</button><button type="button" data-d="0">今日</button></div></div>'+
+  page.innerHTML='<div class="uo-head"><h1 id="uoTitle">營運成績</h1><div class="uo-date"><span class="uo-period segmented" role="group" aria-label="期間">'+['day','week','month'].map(p=>'<button type="button" class="segmented-item" aria-pressed="false" data-p="'+p+'">'+PLABEL[p]+'</button>').join('')+'</span><button type="button" class="btn btn-square" data-d="-1" aria-label="上一期">'+icon('left')+'</button><label class="date-display btn"><b id="uoDate"></b><input id="uoDatePick" type="date" aria-label="選擇日期"></label><button type="button" class="btn btn-square" data-d="1" aria-label="下一期">'+icon('right')+'</button><button type="button" class="btn" data-d="0">今日</button></div></div>'+
     '<div id="uoKpis" class="uo-kpis"></div>'+
     '<div class="uo-pend-head"><h2 id="uoDayHead">依選定日期</h2><small></small></div>'+
-    '<div class="uo-grid3 uo-pend uo-day"><article class="uo-card"><h2>🛵 車輛待處理</h2><div id="uoPendVehicle"></div></article><article class="uo-card"><h2>⏱️ 等餐（依 AC）</h2><div id="uoWait"></div></article><article class="uo-card"><h2>✍️ 劃線簽名（依 AC）</h2><div id="uoLine"></div></article></div>'+
+    '<div class="uo-grid3 uo-pend uo-day"><article class="uo-card card"><h2>'+icon('bike')+'車輛待處理</h2><div id="uoPendVehicle"></div></article><article class="uo-card card"><h2>'+icon('timer')+'等餐（依 AC）</h2><div id="uoWait"></div></article><article class="uo-card card"><h2>'+icon('signature')+'劃線簽名（依 AC）</h2><div id="uoLine"></div></article></div>'+
     '<div class="uo-pend-head"><h2 id="uoMonthHead">整月待回饋</h2><small id="uoPendNote"></small></div>'+
-    '<div class="uo-grid2 uo-pend"><article class="uo-card"><h2>⏱️ 等餐待回饋</h2><div id="uoPendDelay"></div></article><article class="uo-card"><h2>📝 A 項待回饋</h2><div id="uoPendA"></div></article></div>'+
+    '<div class="uo-grid2 uo-pend"><article class="uo-card card"><h2>'+icon('timer')+'等餐待回饋</h2><div id="uoPendDelay"></div></article><article class="uo-card card"><h2>'+icon('reply')+'A 項待回饋</h2><div id="uoPendA"></div></article></div>'+
     '<p id="uoFoot" class="uo-foot"></p><p id="uoStatus" class="uo-status" role="status"></p>';
   content.prepend(page);
   page.querySelector('.uo-date').addEventListener('click',e=>{const pb=e.target.closest('[data-p]');if(pb){period=pb.dataset.p;sync();load();return;}const b=e.target.closest('[data-d]');if(!b)return;const d=+b.dataset.d;date=d===0?opsToday():step(date,d);if(date>opsToday())date=opsToday();sync();load();});
@@ -64,7 +65,7 @@
       const scope=k.scope?'<small class="scope-note">'+k.scope+'</small>':'';
       const estimate=shown!=null&&(o.provisionalDays||[]).length&&TC_KPIS.has(k.key)?
         '<small class="scope-note" title="尚未上傳 Power BI，先用 DMS 單量，上傳後自動更新">暫估</small>':'';
-      return '<button type="button" class="uo-kpi '+cls+'" data-go="analysis" data-tab="'+(KPI_TAB[k.key]||'sstg')+'"><span>'+k.label+scope+estimate+
+      return '<button type="button" class="uo-kpi card card-interactive '+cls+'" data-go="analysis" data-tab="'+(KPI_TAB[k.key]||'sstg')+'"><span>'+k.label+scope+estimate+
         '</span><b>'+(shown??'—')+'</b><em>'+esc(k.targetText(o.summary))+'</em></button>';
     }).join('');
   }
@@ -84,7 +85,7 @@
   const md=d=>String(d||'').slice(5,10).replace('-','/');
   const okBox=t=>'<p class="uo-pend-zero">✓ '+esc(t)+'</p>';
   const bigNum=(n,unit,text)=>'<div class="uo-pend-big"><b>'+num(n)+'</b><span>'+esc(unit+text)+'</span></div>';
-  const link=(key,text)=>'<button type="button" class="uo-pend-go" data-go="'+key+'">'+esc(text)+' →</button>';
+  const link=(key,text)=>'<button type="button" class="uo-pend-go btn btn-xs" data-go="'+key+'">'+esc(text)+' →</button>';
   function rankByAc(rows,monthStart){
     const M=window.OpsMetrics,assign=M.acAssignmentsForDate(monthStart),acOf=new Map();
     for(const ac of assign)for(const code of ac.stores)if(!M.NON_DELIVERY_STORES.has(code))acOf.set(String(code),ac.name);
@@ -164,7 +165,7 @@
     const entry={key,shown:false};entry.work=loadNow(entry).finally(()=>{if(loading===entry)loading=null;});loading=entry;return entry.work;
   }
   async function loadNow(entry){
-    const id=++req;E('uoDate').textContent=label(date);page.querySelectorAll('[data-p]').forEach(b=>b.classList.toggle('on',b.dataset.p===period));E('uoDatePick').value=date;E('uoDatePick').max=opsToday();E('uoTitle').textContent='T'+((window.CENTER_CONFIG&&window.CENTER_CONFIG.center)||(window.CenterBusinessConfig||{}).center||'')+' '+((window.CenterBusinessConfig||{}).centerName||'外送中心')+'｜營運成績';E('uoStatus').textContent='讀取中…';E('uoFoot').textContent='';
+    const id=++req;E('uoDate').textContent=label(date);page.querySelectorAll('[data-p]').forEach(b=>{const on=b.dataset.p===period;b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on));});E('uoDatePick').value=date;E('uoDatePick').max=opsToday();E('uoTitle').textContent='T'+((window.CENTER_CONFIG&&window.CENTER_CONFIG.center)||(window.CenterBusinessConfig||{}).center||'')+' '+((window.CenterBusinessConfig||{}).centerName||'外送中心')+'｜營運成績';E('uoStatus').textContent='讀取中…';E('uoFoot').textContent='';
     const pending=loadPending();
     try{
       // KPI 設定和總覽資料同時讀，兩者都到才畫

@@ -1,11 +1,11 @@
 <!DOCTYPE html>
 <!-- T995 V8: multi-week opening + Taipei-week rollover refresh; confirmed UI unchanged. -->
 <html lang="zh-Hant">
-<head><script src="center-config.js"></script><script src="center-runtime.js"></script><script src="score-pair-adapter.js"></script><script src="source-archive-adapter.js"></script><script src="score-revision-upload.js"></script><script src="rider-rules.js?v=20261119-dd21"></script><link rel="stylesheet" href="shared-shell.css">
+<head><script src="center-config.js"></script><script src="center-runtime.js"></script><script src="score-pair-adapter.js"></script><script src="source-archive-adapter.js"></script><script src="score-revision-upload.js"></script><script src="rider-rules.js?v=20261119-dd21"></script><style>@layer theme,base,legacy,defaults,components,utilities;@import url("shared-shell.css") layer(legacy);</style>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="normal">
-<script src="display-mode.js?v=20261113-v2q"></script>
+<script src="display-mode.js?v=20261215-m1"></script>
 <meta name="theme-color" content="#f4f0e8">
 <title>KFC｜桃園-T995 巡檢後台</title>
 
@@ -13,6 +13,7 @@
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 
 <style>
+@layer legacy{
 :root{
   --red:#c8102e;
   --black:#242424;
@@ -470,19 +471,7 @@ button,[role="button"],input[type="button"],input[type="submit"],input[type="res
   line-height:1.8
 }
 
-'.oil-panel-status{
-  margin-top:10px;
-  font-size:17px;
-  font-weight:800
-}
-
-.claim-panel{
-  margin-top:18px;
-  padding:18px;
-  border-radius:18px;
-  background:#faf9f6;
-  border:1px solid var(--line)
-}
+/* 這裡原有 .oil-panel-status、.claim-panel 兩條，因多一個引號一直沒生效；移除以維持現況，換車輛頁時再處理 */
 
 .claim-panel-title{
   font-size:17px;
@@ -953,7 +942,7 @@ button,[role="button"],input[type="button"],input[type="submit"],input[type="res
 .staffing-metric strong{display:block;margin-top:3px;font-size:15px;color:var(--black)}
 .staffing-gap-bad{color:#b42318!important}.staffing-gap-good{color:#176b3a!important}
 .staffing-upload-preview{font-size:13px;line-height:1.55;margin-top:8px;white-space:pre-wrap}
-.device-delete-btn{border:1px solid #b42318!important;background:#fff0ee!important;color:#b42318!important}
+.device-delete-btn{border:1px solid #b42318;background:#fff0ee;color:#b42318}
 @media(min-width:700px){.shift-admin-toolbar{grid-template-columns:minmax(200px,1fr) minmax(150px,.7fr) auto auto}.shift-admin-grid{grid-template-columns:repeat(7,minmax(0,1fr))}.staffing-grid{grid-template-columns:1fr 1fr}.staffing-results{grid-template-columns:repeat(2,minmax(0,1fr))}.staffing-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}}
 
 
@@ -989,7 +978,7 @@ button,[role="button"],input[type="button"],input[type="submit"],input[type="res
 .device-card-fixed .survey-grid{grid-template-columns:1fr 1fr;overflow:visible}
 .device-card-fixed .survey-detail{display:block;flex:none;height:22px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;line-height:22px}
 .device-latest-claim{margin-top:auto;padding-top:6px;border-top:1px solid var(--line);color:var(--gray);font-size:12px;line-height:1.45;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-.device-delete-btn{min-height:44px;border:1px solid #e2aaa4!important;background:var(--danger-bg)!important;color:var(--danger)!important}
+.device-delete-btn{min-height:44px;border:1px solid #e2aaa4;background:var(--danger-bg);color:var(--danger)}
 .vehicle-card.admin-fixed-card{cursor:pointer}
 .vehicle-card.admin-fixed-card .vehicle-top{max-height:155px;overflow:hidden}
 .vehicle-card.admin-fixed-card .vehicle-info{flex:1;min-height:0;overflow:hidden}
@@ -1026,7 +1015,7 @@ button,[role="button"],input[type="button"],input[type="submit"],input[type="res
 .employee-directory-card .employee-badge{margin:0;padding:4px 5px;font-size:11px;white-space:nowrap}
 .employee-directory-card select{width:100%;height:42px;min-width:0;padding:5px 3px;border:1px solid var(--line);border-radius:9px;background:#fff;font:inherit;font-size:13px;color:var(--black)}
 .employee-directory-card .employee-area-save-btn,.employee-directory-card .permanent-delete-employee{width:100%;height:42px;min-height:42px;padding:4px;border:1px solid var(--line);border-radius:9px;background:#fff;color:var(--black);font:inherit;font-size:12px;font-weight:800;white-space:nowrap;cursor:pointer}
-.employee-directory-card .permanent-delete-employee,.vehicle-card-admin-actions .permanent-delete-vehicle,.device-delete-btn{border-color:#e2aaa4!important;background:var(--danger-bg)!important;color:var(--danger)!important}
+.employee-directory-card .permanent-delete-employee,.vehicle-card-admin-actions .permanent-delete-vehicle,.device-delete-btn{border-color:#e2aaa4;background:var(--danger-bg);color:var(--danger)}
 .employee-directory-card .employee-area-save-btn:focus-visible,.employee-directory-card .permanent-delete-employee:focus-visible{outline:3px solid rgba(200,16,46,.25);outline-offset:2px}
 .shift-test-toggle{display:inline-flex;align-items:center;gap:6px;min-height:32px;margin:7px 0 0;padding:4px 9px;border:1px solid var(--line);border-radius:9px;background:#fff;color:var(--black);font-size:12px;font-weight:800;cursor:pointer}
 .shift-test-toggle input{width:16px;height:16px;margin:0;accent-color:var(--red)}
@@ -1054,7 +1043,7 @@ button,[role="button"],input[type="button"],input[type="submit"],input[type="res
 .shift-data-table .shift-notes-row td{background:#fbfaf8;color:var(--gray);white-space:pre-wrap;line-height:1.45}
 .vehicle-card-admin-actions{margin-top:auto;width:100%}
 .vehicle-card-admin-actions .permanent-delete-vehicle{width:100%;min-height:42px;border:1px solid #e2aaa4;border-radius:9px;background:var(--danger-bg);color:var(--danger);font-size:12px;font-weight:800;cursor:pointer}
-.device-delete-btn{min-height:40px!important;padding:7px 10px!important;font-size:12px!important}
+.device-delete-btn{min-height:40px;padding:7px 10px;font-size:12px}
 @media(min-width:700px){
  .shift-admin-toolbar{grid-template-columns:minmax(200px,1fr) minmax(240px,.8fr) auto}
  .shift-week-buttons{grid-template-columns:repeat(4,minmax(0,1fr))}
@@ -1125,7 +1114,7 @@ button,[role="button"],input[type="button"],input[type="submit"],input[type="res
 .forecast-day-total-card{min-width:0;padding:8px 6px;border:1px solid var(--line);border-radius:10px;background:#faf9f6;text-align:center}
 .forecast-day-total-card span{display:block;color:var(--gray);font-size:12px;line-height:1.3}
 .forecast-day-total-card strong{display:block;margin-top:3px;font-size:15px;line-height:1.25;overflow-wrap:anywhere}
-.shift-test-delete-btn{border-color:#e2aaa4!important;background:var(--danger-bg)!important;color:var(--danger)!important}
+.shift-test-delete-btn{border-color:#e2aaa4;background:var(--danger-bg);color:var(--danger)}
 .shift-fold>summary{display:flex;align-items:center;justify-content:center;gap:9px;list-style:none;cursor:pointer}
 .shift-fold>summary::-webkit-details-marker{display:none}
 .shift-fold>summary::after{content:"＋";display:inline-grid;place-items:center;width:24px;height:24px;border:1px solid var(--line);border-radius:50%;background:#fff;color:var(--gray);font-size:14px;line-height:1}
@@ -1289,39 +1278,43 @@ button,[role="button"],input[type="button"],input[type="submit"],input[type="res
 
 .ops-section{font-size:16px;line-height:1.65}.ops-section button,.ops-section input,.ops-section select,.ops-section textarea{font-family:"Microsoft JhengHei","微軟正黑體","PingFang TC",sans-serif!important;font-size:16px!important}.ops-section button{font-weight:800!important}.ops-section .ops-table{font-size:15px}.ops-section .ops-message,.ops-section .ops-empty{color:#49443e;font-size:14px;font-weight:600}
 @media(max-width:600px){.ops-section .ops-table{font-size:14px}.ops-section .ops-table th,.ops-section .ops-table td{padding:9px 7px}}
+}
 </style>
-<link rel="stylesheet" href="operations-report.css?v=20261210-s3">
-<link rel="stylesheet" href="display-mode.css?v=20261117-v3w">
-<link rel="stylesheet" href="ui-shell.css?v=20261211-r1">
-<link rel="stylesheet" href="upload-sidebar.css?v=20261125-u1">
+<link rel="stylesheet" href="operations-report.css?v=20261215-m1">
+<link rel="stylesheet" href="display-mode.css?v=20261215-m1">
+<link rel="stylesheet" href="ui-shell.css?v=20261215-m1">
+<link rel="stylesheet" href="upload-sidebar.css?v=20261215-m1">
+<link rel="stylesheet" href="master-ui.css?v=2.3.3">
+<link rel="stylesheet" href="master-ui-kfc.css?v=20261215-m1">
+<script src="master-icons.js?v=1.0.7b"></script>
 </head>
 
 <body>
 
 <div id="authGate" class="auth-gate">
-  <form id="authForm" class="auth-card" autocomplete="on">
+  <form id="authForm" class="auth-card card" autocomplete="on">
     <div class="auth-brand"><span class="auth-brand-kfc">KFC</span><span class="auth-brand-separator">/</span><span>T995 RIDER CENTER</span></div>
     <div class="auth-mark"><span data-center-number></span></div>
     <div class="auth-heading">管理後台</div>
     <div class="auth-field">
       <label for="authEmail">帳號</label>
-      <input id="authEmail" class="auth-input" type="email" autocomplete="username" placeholder="" required>
+      <input id="authEmail" class="input input-lg" type="email" autocomplete="username" placeholder="" required>
     </div>
     <div class="auth-field">
       <label for="authPassword">密碼</label>
       <div class="auth-input-wrap">
-        <input id="authPassword" class="auth-input has-toggle" type="password" autocomplete="current-password" placeholder="" required>
-        <button id="authPasswordToggle" class="auth-toggle" type="button">顯示</button>
+        <input id="authPassword" class="input input-lg auth-pw" type="password" autocomplete="current-password" placeholder="" required>
+        <button id="authPasswordToggle" class="auth-toggle btn btn-sm btn-quiet" type="button">顯示</button>
       </div>
     </div>
-    <button id="authSubmit" class="auth-submit" type="submit">登入後台</button>
+    <button id="authSubmit" class="auth-submit btn btn-primary btn-lg" type="submit">登入後台</button>
     <div id="authMessage" class="auth-message" role="alert"></div>
     <div class="auth-foot">請使用公司授權帳號登入</div>
   </form>
 </div>
 <div id="adminSessionBar" class="admin-session-bar">
   <span id="adminSessionEmail"></span>
-  <button id="authLogoutBtn" type="button">登出</button>
+  <button id="authLogoutBtn" class="btn btn-sm" type="button">登出</button>
 </div>
 
 <div id="adminApp" class="page" style="display:none">
@@ -6379,12 +6372,13 @@ async function opsArchiveScoreSourceFiles(pair){
 <script src="operations-summary.js?v=20261113-v2q"></script>
 <script src="operations-report.js?v=20261213-a1"></script>
 <script src="ops-a-reply.js?v=20261118-b6"></script><script src="operations-entry.js?v=20261210-s1"></script>
-<script src="ui-shell.js?v=20261210-x1"></script>
+<script src="ui-shell.js?v=20261215-m1"></script>
 <script src="kpi-settings.js?v=20261113-v2q"></script>
-<script src="ui-overview.js?v=20261214-a2"></script>
+<script src="ui-overview.js?v=20261215-m1"></script>
 <script src="ui-ops.js?v=20261117-v3w"></script>
 <script src="upload-router.js?v=20261125-g1"></script>
-<script src="upload-sidebar.js?v=20261208-u3"></script>
+<script src="upload-sidebar.js?v=20261215-m1"></script>
+<script src="master-ui-admin.js?v=20261215-m1"></script>
 </body>
 </html>
 
