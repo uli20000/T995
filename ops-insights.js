@@ -1018,7 +1018,7 @@
       '<style>body{font-family:"Microsoft JhengHei","PingFang TC",sans-serif;font-size:11pt;line-height:1.6}h1{font-size:16pt}h2,h3{font-size:13pt;margin:14pt 0 6pt}table{border-collapse:collapse;margin:6pt 0}th,td{border:1px solid #999;padding:3pt 6pt;font-size:10pt}th{background:#f2f2f2}p,li{margin:3pt 0}</style></head><body><h1>'+esc(title)+'</h1>'+body+'</body></html>';
   }
 
-  const api={METRICS,CN,WEEKLY_NO_REASON,
+  const api={METRICS,CN,validOrders,WEEKLY_NO_REASON,
     addDays,byStore,center,value,fails,need,impact,streak,alerts,anomalies,weeklyDraft,weeklyText,compactWeeklyIssue,
     restoreWeekly,weeklyMeta,weeklyNeedsAction,weeklyAppendix,weeklyEvidenceLines,mergeEvents,weeklyDelays,weeklyCommitments,WEEKLY_MIN_ORDERS,
     summaryEvidence,CIRCLE,pct,heatmap,byAc,WEEKDAYS,parseRanges,shiftByDate,staffing,dispatch,SLOTS,sheetNames,tableText,wordDoc};

@@ -196,3 +196,5 @@ html[data-display-mode="dark"] .wk-reason{color:#9cc2ff}
   .metric-upload-row .metric-tabs button,.metric-upload-row .bi-upload-button{flex:0 0 auto;width:auto;min-height:40px;padding:6px 12px;font-size:14px;white-space:nowrap;scroll-snap-align:start}
 }
 }
+.wk-action-fields.wk-one{grid-template-columns:minmax(0,1fr)}
+.wk-brief .wk-evidence .wk-reason{vertical-align:top}

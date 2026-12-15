@@ -501,6 +501,12 @@
   function weeklyExportRow(x){const meta=I?.weeklyMeta?I.weeklyMeta(x):null,f=meta?.followup;
     const follow=meta?(f?.text?f.text+(f.compare?.length?'｜本週：'+f.compare.join('；'):''):meta.legacy||''):x.last_week_followup||'';
     return {原因:meta?.reason||'',追上週:x.metric_key==='conclusion'?(meta?.commitments?.text||''):follow};}
+  function briefExport(data,r){
+    const notes=data.weeklyNotes||[],starts=[...new Set(notes.map(x=>x.week_start))].filter(d=>d>=M.addDays(r.start,-6)&&d<=r.end).sort();
+    return starts.flatMap(start=>(WB?.exportRows(notes,start)||[]).map(x=>({週次:S.weekLabel(start),週一:start,項目:x.label,發現問題:x.issue,
+      根源:x.root_cause,制定行動:x.action_plan,目標:x.target,最後儲存:x.updated_at?new Intl.DateTimeFormat('zh-TW',{timeZone:'Asia/Taipei',
+        year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(x.updated_at)):''})));
+  }
   function appendDetailSheets(wb,data,rows,r){
     const result=model(data,r),summary=result.summary;
     const scored=[...result.days.values()].filter(d=>d.tcComplete).map(d=>d.date);
@@ -518,12 +524,12 @@
       採用日期:x.baselineDate,排除日期:x.excludedSamples.map(s=>s.date+' '+s.reason).join('、')}))),'預估樣本');
     XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(data.reports.filter(x=>x.score_excluded||String(x.special_notes||'').trim()).map(x=>({日期:x.record_date,
       不計成績:x.score_excluded?'是':'否',特殊事項:x.special_notes||''}))), '特殊事項');
-    XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet((data.weeklyNotes||[]).filter(x=>x.week_start>=M.addDays(r.start,-6)&&x.week_start<=r.end&&[x.issue,x.evidence,
+    XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(briefExport(data,r).concat((data.weeklyNotes||[]).filter(x=>!WB?.savedWeek(data.weeklyNotes,x.week_start)&&x.week_start>=M.addDays(r.start,-6)&&x.week_start<=r.end&&[x.issue,x.evidence,
       x.root_cause,x.action_plan].some(v=>String(v||'').trim())).slice().sort((a,
       b)=>a.week_start.localeCompare(b.week_start)||WEEKLY_KEY_ORDER.indexOf(a.metric_key)-WEEKLY_KEY_ORDER.indexOf(b.metric_key)).map(x=>({週次:S.weekLabel(x.week_start),
       週一:x.week_start,項目:WEEKLY_KEY_LABEL[x.metric_key]||x.metric_key,發現問題:x.issue||'',原因:weeklyExportRow(x).原因,提出證據:x.evidence||'',根源:x.root_cause||'',制定行動:x.action_plan||'',
       追上週:weeklyExportRow(x).追上週,最後儲存:x.updated_at?new Intl.DateTimeFormat('zh-TW',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',
-      minute:'2-digit',hour12:false}).format(new Date(x.updated_at)):''})).concat((data.weeklyNotes||[]).some(x=>x.week_start>=M.addDays(r.start,
+      minute:'2-digit',hour12:false}).format(new Date(x.updated_at)):''}))).concat((data.weeklyNotes||[]).some(x=>x.week_start>=M.addDays(r.start,
       -6)&&x.week_start<=r.end)?[]:[{週次:'這段期間沒有儲存過週報'}])), '週行動追蹤');
     XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet((data.campaigns||[]).filter(x=>x.active_from<=r.end&&x.active_to>=r.start).map(x=>({活動名稱:x.campaign_name,
       活動內容:x.details,開始日期:x.active_from,結束日期:x.active_to,來源網址:x.source_url,記錄時間:x.researched_at}))), '優惠券活動');appendRestaurantScores(wb,data,rows,r);
@@ -1122,9 +1128,9 @@
     const orders=allOrders.filter(forWeek(week)),prevOrders=allOrders.filter(forWeek(prev));
     // 大單：餐點金額門檻以上，本週對上週
     const amt=o=>Number(String((o.raw||{})['餐點金額']??'').replace(/,/g,''));
-    const big=list=>{const by=new Map();let n=0,amount=0;for(const o of list){const a=amt(o);if(!Number.isFinite(a)||a<BIG_ORDER_MIN)continue;n++;amount+=a;by.set(o.name,(by.get(o.name)||0)+1);}return {n,amount,by};};
+    const big=list=>{const by=new Map();let n=0,amount=0,restN=0,rest=0;for(const o of list){const a=amt(o);if(!Number.isFinite(a))continue;if(a<BIG_ORDER_MIN){restN++;rest+=a;continue;}n++;amount+=a;by.set(o.name,(by.get(o.name)||0)+1);}return {n,amount,by,restTicket:restN?rest/restN:null};};
     const bn=big(orders.filter(inCenter)),bp=big(prevOrders.filter(inCenter)),names=new Set([...bn.by.keys(),...bp.by.keys()]);
-    const bigOrders=orders.length||prevOrders.length?{min:BIG_ORDER_MIN,now:{n:bn.n,amount:bn.amount},prev:{n:bp.n,amount:bp.amount},stores:[...names].map(name=>({name,now:bn.by.get(name)||0,prev:bp.by.get(name)||0}))}:null;
+    const bigOrders=orders.length||prevOrders.length?{min:BIG_ORDER_MIN,now:{n:bn.n,amount:bn.amount,restTicket:bn.restTicket},prev:{n:bp.n,amount:bp.amount,restTicket:bp.restTicket},stores:[...names].map(name=>({name,now:bn.by.get(name)||0,prev:bp.by.get(name)||0}))}:null;
     // 附錄沿用成績共用口徑。
     const daily=S.dates(week.start,week.end).map(date=>{
       const missing={date,tc:null,d25:null,fa:null};
@@ -1141,7 +1147,7 @@
       for(const x of daily){if(x.source_type==='0800'){const k=String(x.main_topic||'未分類').trim();c0800[k]=(c0800[k]||0)+1;if(/^A(\s|$)/.test(k.normalize('NFKC')))aItems.push({name:x.restaurant_name||x.store_code||'未分類',item:[x.item_1,x.item_2].filter(Boolean).join('／'),reply:x.a_reply||null});}else if(x.source_type==='4128'){const k=String(x.complaint_type||'未分類').trim()||'未分類';c4128[k]=(c4128[k]||0)+1;}else continue;const nm=x.restaurant_name||x.store_code||'未分類';st.set(nm,(st.get(nm)||0)+1);}
       const ges=fbAll.filter(x=>x.source_type==='GES'&&x.period_start&&x.period_end&&x.period_start<=w.end&&x.period_end>=w.start&&x.period_start>=M.addDays(w.start,-1)&&x.period_end<=M.addDays(w.end,1));
       const avg=k=>{let s=0,n=0;for(const x of ges){const v=Number(x[k]),c=Number(x.response_count)||1;if(x[k]===null||x[k]===undefined||!Number.isFinite(v))continue;s+=v*c;n+=c;}return n?s/n:null;};
-      const g=ges.length?{food:avg('score_food'),speed:avg('score_speed'),accuracy:avg('score_accuracy'),delivery:avg('osat_delivery'),responses:ges.reduce((n,x)=>n+(Number(x.response_count)||0),0)}:null;
+      const g=ges.length?{osat:avg('osat_survey'),food:avg('score_food'),speed:avg('score_speed'),accuracy:avg('score_accuracy'),delivery:avg('osat_delivery'),responses:ges.reduce((n,x)=>n+(Number(x.response_count)||0),0)}:null;
       return {c0800,c4128,ges:g,aItems,stores:[...st].map(([name,n])=>({name,n})).sort((a,b)=>b.n-a.n)};};
     const fn=fbOf(week),fp=fbOf(prev),hasFb=x=>Object.keys(x.c0800).length||Object.keys(x.c4128).length||x.ges;
     const feedback=hasFb(fn)||hasFb(fp)?{now:fn,prev:hasFb(fp)?fp:{}}:null;
@@ -1193,6 +1199,89 @@
   function weekClosures(ctx,week){
     try{return [...model(ctx.data,week).days.values()].flatMap(d=>(d.closedStores||[]).map(x=>({date:d.date,name:x.name})));}catch(e){return [];}
   }
+  // 週報草稿新格式（W49 定稿寫法）：計算在 weekly-brief.js；這裡只備資料與畫面。舊格式存過的週照舊顯示，按「重新產生」才換成新格式。
+  const WB=window.WeeklyBrief;
+  function briefFor(ctx,week,old){
+    const prevWeek=fullWeek(M.addDays(week.start,-7)),inputs=old.inputs;
+    const summaryOf=w=>{const v=ctx.weekSummary(w);return v?{...v,d7:v.d7??null,d25:v.d25??null}:{};};
+    const days=S.dates(week.start,week.end).flatMap(date=>{
+      if(ctx.excluded.has(date))return [];
+      try{
+        const {summary:x,days:all}=model(ctx.data,{start:date,end:date}),day=all.get(date);if(!day?.tcSource)return [];
+        const c=ctx.context(date),notes=[...(c.rainMm>0?['降雨']:[]),...(c.campaigns||[]).map(n=>'優惠券「'+n+'」'),...(c.note?[c.note]:[])];
+        return [{date,tc:x.tc??null,fa:x.fa??null,faShare:x.faShare??null,d25:x.d25??null,actualHours:x.actualHours??null,forecastHours:x.forecastHours??null,notes}];
+      }catch(e){return [];}
+    });
+    const gesRows=(ctx.data.feedback||[]).filter(x=>x.source_type==='GES'&&x.period_start>=M.addDays(week.start,-1)&&x.period_end<=M.addDays(week.end,1)&&x.period_end>=week.start&&x.score_food!==null&&x.score_food!==undefined)
+      .map(x=>({name:x.restaurant_name,food:Number(x.score_food),n:Number(x.response_count)||0}));
+    const wait=old.draft.sections.find(x=>x.key==='waiting')?.wait;
+    const prevWait=ctx.cells.filter(c=>c.date>=prevWeek.start&&c.date<=prevWeek.end).reduce((n,c)=>n+(c.wait||0),0);
+    return WB.build({week,prevWeek,now:summaryOf(week),prev:summaryOf(prevWeek),targets,weekStarts:ctx.weeks.map(w=>w.start),days,gesRows,
+      storesAt:start=>I.byStore(ctx.cells,start,M.addDays(start,6),ctx.excluded).filter(x=>M.storeInScope(x.code,week.end,x.name)),
+      orders:inputs.orders.filter(inCenter),sales:salesFor(ctx.data,week),prevSales:salesFor(ctx.data,prevWeek),sstgStores:inputs.sstgStores(week),
+      bigOrders:inputs.bigOrders,feedback:inputs.feedback,urgent:old.draft.urgent,waiting:{now:wait?.count??null,prev:prevWait||null,top:wait?.ranked||[]},
+      missing:old.draft.missing,closures:old.closures,notes:ctx.data.weeklyNotes||[]});
+  }
+  function closureText(list){
+    const by=new Map();for(const x of list)by.set(x.name,[...(by.get(x.name)||[]),x.date]);
+    return [...by].map(([name,dates])=>name+' '+dates.sort().map(d=>(+d.slice(5,7))+'/'+(+d.slice(8,10))).join('、'));
+  }
+  function briefFills(box){
+    const fills={};
+    box?.querySelectorAll('#wkForm [data-key][name]').forEach(t=>{(fills[t.dataset.key]=fills[t.dataset.key]||{})[t.name]=t.value.trim();});
+    return fills;
+  }
+  const briefTitle=week=>weeklyTitle(week).replace(/\b0(?=\d)/g,'');
+  function briefText(box){return WB.text(state.weeklyBrief,{title:briefTitle(state.weeklyBrief.week),fills:briefFills(box)});}
+  function briefPage(brief){
+    const week=brief.week,saved=!!brief.saved,editing=state.weeklyEdit===week.start||!saved;
+    const time=brief.saved?.updated_at?'已儲存 '+new Intl.DateTimeFormat('zh-TW',{timeZone:'Asia/Taipei',month:'numeric',day:'numeric',
+      hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(brief.saved.updated_at)):'';
+    const button=(action,label,primary=false)=>'<button type="button" class="ins-link'+(primary?' primary':'')+'" data-wk="'+action+'">'+label+'</button>';
+    const save='<button type="submit" form="wkForm" class="ins-link primary">儲存週報</button>';
+    const tools='<div class="wk-tools">'+(editing?button('regen','重新產生')+(saved?button('cancel','取消編輯'):'')+button('copy','複製全部')+save:
+      button('copy','複製全部',true)+button('edit','編輯'))+'<span class="wk-status" id="wkToolStatus" role="status">'+escape(time)+'</span></div>';
+    const field=(s,name,label,hint='')=>{
+      const value=s.fields[name]||'',rows=name==='target'?1:Math.max(name==='issue'?2:3,value.split('\n').length);
+      return '<label class="wk-blk wk-field"><b>'+label+'</b><textarea name="'+name+'" data-key="'+s.key+'" rows="'+rows+'"'+
+        (hint?' placeholder="'+escape(hint)+'"':'')+'>'+escape(value)+'</textarea></label>';
+    };
+    const sections=brief.sections.map(s=>{
+      const title='<h3>'+escape(s.label)+' 差異</h3>',next=brief.nextLabel?brief.nextLabel+' ':'';
+      if(!editing)return '<section class="wk-sec">'+title+'<p class="wk-pre">'+escape(WB.sectionLines(s).join('\n'))+'</p></section>';
+      const recruit=s.key==='recruit';
+      const hints=s.hints.length?'<ul class="wk-evidence">'+s.hints.map(h=>'<li><button type="button" class="wk-reason" data-wk-reason="'+escape(h)+
+        '" data-key="'+s.key+'">'+escape(h)+'</button></li>').join('')+'</ul>':'';
+      return '<section class="wk-sec">'+title+field(s,'issue',recruit?'新進人數':'差異數字')+hints+'<div class="wk-action-fields'+(recruit?' wk-one':'')+'">'+
+        (recruit?'':field(s,'root_cause','差異原因'))+field(s,'action_plan','改善行動','幾號前，誰做什麼')+'</div>'+field(s,'target','目標',next)+'</section>';
+    }).join('');
+    const note=brief.dataNote?'<p class="wk-missing">資料說明：'+escape(brief.dataNote)+'</p>':'';
+    const article='<article class="wk-doc wk-brief"><h2>'+escape(briefTitle(week))+'</h2>'+sections+note+'</article>';
+    return tools+(editing?'<form id="wkForm">'+article+'</form><div class="wk-tools wk-bottom">'+save+'</div>':article);
+  }
+  async function saveBrief(box,r){
+    const brief=state.weeklyBrief,user=await db.auth.getUser();if(user.error)throw user.error;
+    const rows=WB.rows(brief,briefFills(box),{week_start:r.start,updated_by:user.data.user?.id||null,updated_at:new Date().toISOString()});
+    for(const row of rows)for(const key of ['issue','evidence','root_cause','action_plan','last_week_followup'])
+      if(row[key].length>4000)throw new Error('週報內容超過儲存長度，請精簡後再儲存');
+    const result=await db.from('t995_weekly_metric_action_notes').upsert(rows,{onConflict:'week_start,metric_key'});
+    if(result.error)throw result.error;
+    // 行動同步到下週「行動追蹤」；舊格式的 D7、等餐行動併入新段落，一併封存
+    const next=S.addDays(r.start,7),ex=await db.from('t995_action_items').select('id,metric_key,action').eq('week_start',next)
+      .is('store_code',null).eq('owner','週報').eq('archived',false);
+    if(ex.error)throw ex.error;
+    const run=async q=>{const x=await q;if(x.error)throw x.error;};
+    for(const old of (ex.data||[]).filter(x=>!WB.ACTION_KEYS.includes(x.metric_key)))
+      await run(db.from('t995_action_items').update({archived:true}).eq('id',old.id));
+    for(const key of WB.ACTION_KEYS){
+      const action=rows.find(x=>x.metric_key===key).action_plan.slice(0,500),old=(ex.data||[]).find(x=>x.metric_key===key);
+      if(old&&!action)await run(db.from('t995_action_items').update({archived:true}).eq('id',old.id));
+      else if(old&&old.action!==action)await run(db.from('t995_action_items').update({action}).eq('id',old.id));
+      else if(!old&&action)await run(db.from('t995_action_items').insert({week_start:next,store_code:null,
+        target_label:'中心（週報 '+S.weekLabel(r.start)+'）',action,metric_key:key,owner:'週報'}));
+    }
+    state.actions=null;
+  }
   function weeklyPage(ctx,r){
     if(state.period!=='week')return '<div class="ins-switch"><button type="button" class="ins-link primary" '+
       'data-ins-period="week">切換到週</button></div>';
@@ -1204,10 +1293,16 @@
       context:ctx.context,tcThreshold:rules().anomalyTc,rateThreshold:rules().anomalyRate,
       inScope:M.storeInScope,minOrders:I.WEEKLY_MIN_ORDERS});
     const sum=ctx.weekSummary(week),hoursDays=sum?7-(sum.missingHourDays||[]).filter(d=>d>=r.start&&d<=r.end).length:null;
+    const closures=weekClosures(ctx,week),inputs=weeklyInputs(ctx,week),regenerate=state.weeklyRegenerate===r.start;
     const raw=I.weeklyDraft({week,weeks,cells:ctx.cells,targets,excluded:ctx.excluded,
       weekSummary:ctx.weekSummary,anomalyList,notes:ctx.data.weeklyNotes||[],dataDays:{hours:hoursDays},
-      inScope:M.storeInScope,sssg,salesComparison,actions:ctx.weeklyActions,storeClosures:weekClosures(ctx,week),...weeklyInputs(ctx,week)});
-    const draft=state.weeklyRegenerate===r.start?raw:weeklyView(raw);state.weeklyDraft=draft;
+      inScope:M.storeInScope,sssg,salesComparison,actions:ctx.weeklyActions,storeClosures:closures,...inputs});
+    state.weeklyBrief=null;
+    if(WB){
+      const brief=briefFor(ctx,week,{draft:raw,inputs,closures:closureText(closures)});
+      if(brief.saved||regenerate||!weeklySaved(raw)){state.weeklyBrief=WB.view(brief,{regenerate});return briefPage(state.weeklyBrief);}
+    }
+    const draft=regenerate?raw:weeklyView(raw);state.weeklyDraft=draft;
     const title=weeklyTitle(week),editing=state.weeklyEdit===week.start||!weeklySaved(draft);
     const missing=draft.missing.concat(ctx.weeklyActionsError?['上週行動（讀取失敗）']:[]);
     const missingHtml=missing.length?'<p class="wk-missing">資料不齊：'+escape(missing.join('、'))+'</p>':'';
@@ -1265,6 +1360,7 @@
     return tools+(editing?'<form id="wkForm">'+article+'</form><div class="wk-tools wk-bottom">'+save+'</div>':article);
   }
   async function saveWeekly(box,r){
+    if(state.weeklyBrief)return saveBrief(box,r);
     const draft=state.weeklyDraft,fills=weeklyFills(draft,box),user=await db.auth.getUser(),now=new Date().toISOString();
     if(user.error)throw user.error;
     const base={week_start:r.start,updated_by:user.data.user?.id||null,updated_at:now};
@@ -1361,7 +1457,7 @@
       if(t.dataset.wk==='edit'){state.weeklyEdit=r.start;renderMetric(state.data,state.previous,range());return;}
       if(t.dataset.wk==='cancel'){state.weeklyEdit=null;state.weeklyRegenerate=null;renderMetric(state.data,state.previous,range());return;}
       if(t.dataset.wk==='copy'){
-        const draft=state.weeklyDraft,text=I.weeklyText(draft,{title:weeklyTitle(draft.week),fills:weeklyFills(draft,box)});
+        const draft=state.weeklyDraft,text=state.weeklyBrief?briefText(box):I.weeklyText(draft,{title:weeklyTitle(draft.week),fills:weeklyFills(draft,box)});
         try{await navigator.clipboard.writeText(text);$('wkToolStatus').textContent='已複製週報，可以直接貼上';}
         catch(e){$('wkToolStatus').textContent='無法自動複製，請手動選取下方文字';}return;
       }
@@ -1625,6 +1721,7 @@
   }
   const cellRows=table=>[...table.rows].map(tr=>[...tr.cells].map(c=>c.textContent));
   function exportText(){
+    if(state.metric==='weekly'&&state.weeklyBrief&&$('metricContent').querySelector('.wk-brief'))return briefText($('metricContent'));
     if(state.metric==='weekly'&&state.weeklyDraft&&$('metricContent').querySelector('.wk-doc')){const box=$('metricContent'),editing=!!box.querySelector('#wkForm'),d=editing?state.weeklyDraft:weeklyView(state.weeklyDraft);return I.weeklyText(d,{title:exportTitle(),fills:weeklyFills(d,editing?box:null)});}
     const clone=exportClone(),out=[exportTitle()];
     const walk=node=>{for(const el of node.children){if(el.matches('table')){out.push(I.tableText(cellRows(el)));continue;}if(el.matches('h2,h3,h4')){out.push('','【'+el.textContent.trim()+'】');continue;}if(el.matches('p,li,.ins-how,.dr-crumbs,.empty')){const t=el.textContent.replace(/\s+/g,' ').trim();if(t)out.push(t);continue;}walk(el);}};
