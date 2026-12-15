@@ -1,8 +1,9 @@
 /* 週報草稿（W49 定稿寫法，2026-12-15）：GES/080、招募人力、TPLH、第三方、自動派單、D25、SSSG 七段，
  * 每段「差異數字 → 差異原因 → 改善行動 → 目標」。純計算，不碰畫面；缺資料一律寫「—」，不補 0。 */
-(function(root,factory){const api=factory(typeof module!=='undefined'&&module.exports?require('./ops-insights.js'):root.OpsInsights);
+(function(root,factory){const node=typeof module!=='undefined'&&module.exports;
+  const api=node?factory(require('./ops-insights.js'),require('./weekly-suggest.js')):factory(root.OpsInsights,root.WeeklySuggest);
   if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.WeeklyBrief=api;
-})(typeof window!=='undefined'?window:globalThis,function(I){
+})(typeof window!=='undefined'?window:globalThis,function(I,G){
   'use strict';
   const VERSION=4,AUTO_TARGET=.4,TRIAL_HOURS=[[14,16],[20,22]],MIN_STORE=20,SMALL=10;
   // stored：各段存在哪一列；招募人力、自動派單沒有自己的 metric_key，存在 conclusion 列的 JSON（不動資料庫）
@@ -51,7 +52,8 @@
   /** now／prev：該週中心彙總（sstg、tplh、tc、fa、d7、d25、faShare、actualHours）；
    * storesAt(start)：各店；days：本週每日 {date,tc,fa,actualHours,forecastHours,faShare,d25,notes[]}。 */
   function build({week,prevWeek,now={},prev={},targets={},storesAt=()=>[],weekStarts=[],days=[],orders=[],sales={},prevSales={},
-    sstgStores=[],bigOrders=null,feedback=null,gesRows=[],urgent=[],waiting={},missing=[],closures=[],notes=[]}){
+    sstgStores=[],bigOrders=null,feedback=null,gesRows=[],urgent=[],waiting={},missing=[],closures=[],notes=[],
+    areaHours=null,areaLabels={},waitRows=[]}){
     now=now||{};prev=prev||{};
     const stores=storesAt(week.start),short=shortNames(stores.map(s=>s.name)),before=new Map(storesAt(prevWeek.start).map(s=>[keyOf(s),s]));
     const value=I.value,system={},hints={};
@@ -136,9 +138,12 @@
 
     const dataNote=[closures.length?closures.join('、')+' 停業':'',missing.length?missing.join('、')+' 缺資料':''].filter(Boolean).join('；');
     const saved=savedWeek(notes,week.start),old=key=>notes.find(x=>x.week_start===week.start&&x.metric_key===key);
+    // 預填：沒填過的「差異原因」「改善行動」才放建議；填過的、存過的一律不動
+    const advice=G?G.build({week,now,prev,targets,short,stores,prevStores:[...before.values()],days,orders,gesRows,feedback,areaHours,areaLabels,
+      waitRows,sstgStores,bigOrders,auto,autoTarget:AUTO_TARGET,trialHours:TRIAL_HOURS}):{};
     const sections=SECTIONS.map(({key,label})=>{
       const n=old(key)||(key==='d25'?old('d7'):null)||{},v=saved?.sections[key];
-      return {key,label,system:system[key].filter(Boolean).join('\n'),hints:hints[key].filter(Boolean),
+      return {key,label,system:system[key].filter(Boolean).join('\n'),hints:hints[key].filter(Boolean),advice:advice[key]||{},
         fields:v||{issue:'',root_cause:n.root_cause||'',action_plan:n.action_plan||'',target:''}};
     });
     return {week,nextLabel:nextLabel(week),sections,dataNote,saved:saved?{updated_at:saved.updated_at,dataNote:saved.dataNote}:null};
@@ -159,8 +164,10 @@
   /** 畫面與複製用的內容：regenerate 時數字改用最新系統數字（招募人力是手填的，保留）。 */
   function view(brief,{regenerate=false}={}){
     const keep=brief.saved&&!regenerate;
-    return {...brief,dataNote:keep?brief.saved.dataNote:brief.dataNote,sections:brief.sections.map(s=>({...s,
-      fields:{...s.fields,issue:keep||s.key==='recruit'&&s.fields.issue?s.fields.issue:s.system}}))};
+    return {...brief,dataNote:keep?brief.saved.dataNote:brief.dataNote,sections:brief.sections.map(s=>{
+      const suggested=keep?[]:['root_cause','action_plan'].filter(k=>!s.fields[k]&&s.advice?.[k]);
+      return {...s,suggested,fields:{...s.fields,...Object.fromEntries(suggested.map(k=>[k,s.advice[k]])),
+        issue:keep||s.key==='recruit'&&s.fields.issue?s.fields.issue:s.system}};})};
   }
   const lines=text=>String(text||'').split('\n').map(x=>x.trim()).filter(Boolean);
   // 已經自己打「1.」就不重複編號；只認和行序相同的號碼，避免把「2.5 小時」當編號

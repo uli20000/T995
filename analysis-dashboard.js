@@ -1143,12 +1143,12 @@
     // GES／080／4128
     const fbAll=ctx.data.feedback||[];
     const fbOf=w=>{const daily=fbAll.filter(x=>x.record_date>=w.start&&x.record_date<=w.end&&x.feedback_kind!=='其他/建議');
-      const c0800={},c4128={},st=new Map(),aItems=[];
-      for(const x of daily){if(x.source_type==='0800'){const k=String(x.main_topic||'未分類').trim();c0800[k]=(c0800[k]||0)+1;if(/^A(\s|$)/.test(k.normalize('NFKC')))aItems.push({name:x.restaurant_name||x.store_code||'未分類',item:[x.item_1,x.item_2].filter(Boolean).join('／'),reply:x.a_reply||null});}else if(x.source_type==='4128'){const k=String(x.complaint_type||'未分類').trim()||'未分類';c4128[k]=(c4128[k]||0)+1;}else continue;const nm=x.restaurant_name||x.store_code||'未分類';st.set(nm,(st.get(nm)||0)+1);}
+      const c0800={},c4128={},st=new Map(),aItems=[],items=[],safety=[],days4128={},st4128=new Map();
+      for(const x of daily){if(x.source_type==='0800'){const k=String(x.main_topic||'未分類').trim();c0800[k]=(c0800[k]||0)+1;if(/^A(\s|$)/.test(k.normalize('NFKC')))aItems.push({name:x.restaurant_name||x.store_code||'未分類',item:[x.item_1,x.item_2].filter(Boolean).join('／'),kind:x.item_1||'',product:x.item_2||'',reply:x.a_reply||null});const it={name:x.restaurant_name||x.store_code||'未分類',item:x.item_1||''};items.push(it);if(k.includes('食安'))safety.push(it);}else if(x.source_type==='4128'){const k=String(x.complaint_type||'未分類').trim()||'未分類';c4128[k]=(c4128[k]||0)+1;const n4=x.restaurant_name||x.store_code;days4128[x.record_date]=(days4128[x.record_date]||0)+1;if(n4)st4128.set(n4,(st4128.get(n4)||0)+1);}else continue;const nm=x.restaurant_name||x.store_code||'未分類';st.set(nm,(st.get(nm)||0)+1);}
       const ges=fbAll.filter(x=>x.source_type==='GES'&&x.period_start&&x.period_end&&x.period_start<=w.end&&x.period_end>=w.start&&x.period_start>=M.addDays(w.start,-1)&&x.period_end<=M.addDays(w.end,1));
       const avg=k=>{let s=0,n=0;for(const x of ges){const v=Number(x[k]),c=Number(x.response_count)||1;if(x[k]===null||x[k]===undefined||!Number.isFinite(v))continue;s+=v*c;n+=c;}return n?s/n:null;};
       const g=ges.length?{osat:avg('osat_survey'),food:avg('score_food'),speed:avg('score_speed'),accuracy:avg('score_accuracy'),delivery:avg('osat_delivery'),responses:ges.reduce((n,x)=>n+(Number(x.response_count)||0),0)}:null;
-      return {c0800,c4128,ges:g,aItems,stores:[...st].map(([name,n])=>({name,n})).sort((a,b)=>b.n-a.n)};};
+      return {c0800,c4128,ges:g,aItems,items,safety,days4128,stores4128:[...st4128].map(([name,n])=>({name,n})).sort((a,b)=>b.n-a.n),stores:[...st].map(([name,n])=>({name,n})).sort((a,b)=>b.n-a.n)};};
     const fn=fbOf(week),fp=fbOf(prev),hasFb=x=>Object.keys(x.c0800).length||Object.keys(x.c4128).length||x.ges;
     const feedback=hasFb(fn)||hasFb(fp)?{now:fn,prev:hasFb(fp)?fp:{}}:null;
     const scoreDates=[...model(ctx.data,span).days.values()].filter(d=>d.tcSource&&!d.scoreExcluded).map(d=>d.date);
@@ -1156,7 +1156,7 @@
     const newStores=new Set(weekStores.filter(s=>s.tc>0&&(
       window.OpsForecast.isNewStore(s.code,week.end,s.name)||(hasPrior&&s.activeDays>0&&s.priorN===0)
     )).map(s=>s.code||s.name));
-    const sstgStores=w=>(w.start===week.start?weekStores:storeAnalytics(ctx.data,w)).map(s=>({code:s.code,name:s.name,value:s.sstg}));
+    const sstgStores=w=>(w.start===week.start?weekStores:storeAnalytics(ctx.data,w)).map(s=>({code:s.code,name:s.name,value:s.sstg,qt:s.qt}));
     const storeDays=new Map(dailyStoreAnalytics(ctx.data,week).map(s=>[s.key,s]));
     const storeSstgDay=c=>{
       const s=storeDays.get(c.date+'|'+(c.code||M.clean(c.name)));
@@ -1216,7 +1216,11 @@
       .map(x=>({name:x.restaurant_name,food:Number(x.score_food),n:Number(x.response_count)||0}));
     const wait=old.draft.sections.find(x=>x.key==='waiting')?.wait;
     const prevWait=ctx.cells.filter(c=>c.date>=prevWeek.start&&c.date<=prevWeek.end).reduce((n,c)=>n+(c.wait||0),0);
-    return WB.build({week,prevWeek,now:summaryOf(week),prev:summaryOf(prevWeek),targets,weekStarts:ctx.weeks.map(w=>w.start),days,gesRows,
+    // 區域工時：缺日的那週不比較
+    const hoursOf=w=>{try{const m=model(ctx.data,w);return m.missingHourDays.length?null:Object.fromEntries([...m.hourTotals].filter(([,x])=>x.count>0).map(([a,x])=>[a,x.hours]));}catch(e){return null;}};
+    const areaHours={now:hoursOf({start:week.start,end:week.end}),prev:hoursOf({start:prevWeek.start,end:prevWeek.end})};
+    const waitRows=M.centerDelayRows(ctx.data.delays||[]).filter(x=>x.record_date>=week.start&&x.record_date<=week.end).map(x=>({name:x.restaurant_name||x.store_code,reason:x.reason}));
+    return WB.build({week,prevWeek,areaHours,areaLabels:Object.fromEntries(M.AREAS),waitRows,now:summaryOf(week),prev:summaryOf(prevWeek),targets,weekStarts:ctx.weeks.map(w=>w.start),days,gesRows,
       storesAt:start=>I.byStore(ctx.cells,start,M.addDays(start,6),ctx.excluded).filter(x=>M.storeInScope(x.code,week.end,x.name)),
       orders:inputs.orders.filter(inCenter),sales:salesFor(ctx.data,week),prevSales:salesFor(ctx.data,prevWeek),sstgStores:inputs.sstgStores(week),
       bigOrders:inputs.bigOrders,feedback:inputs.feedback,urgent:old.draft.urgent,waiting:{now:wait?.count??null,prev:prevWait||null,top:wait?.ranked||[]},
@@ -1242,7 +1246,8 @@
     const tools='<div class="wk-tools">'+(editing?button('regen','重新產生')+(saved?button('cancel','取消編輯'):'')+button('copy','複製全部')+save:
       button('copy','複製全部',true)+button('edit','編輯'))+'<span class="wk-status" id="wkToolStatus" role="status">'+escape(time)+'</span></div>';
     const field=(s,name,label,hint='')=>{
-      const value=s.fields[name]||'',rows=name==='target'?1:Math.max(name==='issue'?2:3,value.split('\n').length);
+      if(s.suggested?.includes(name))label+='（建議）';
+      const value=s.fields[name]||'',rows=name==='target'?1:Math.max(name==='issue'?2:3,value.split('\n').reduce((n,line)=>n+Math.max(1,Math.ceil(line.length/(name==='issue'?55:26))),0));
       return '<label class="wk-blk wk-field"><b>'+label+'</b><textarea name="'+name+'" data-key="'+s.key+'" rows="'+rows+'"'+
         (hint?' placeholder="'+escape(hint)+'"':'')+'>'+escape(value)+'</textarea></label>';
     };
