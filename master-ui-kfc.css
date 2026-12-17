@@ -257,3 +257,19 @@ html[data-display-mode=dark] .ui-page-admin .ops-status.done{background:color-mi
 .ui-page-analysis .analysis-panel td input[type=number]{min-height:38px;border:0;border-radius:var(--radius-control);background:var(--color-surface-inset);box-shadow:var(--shadow-pressed);color:var(--color-text-strong);text-align:center;font-weight:700}
 /* 檔案上傳：清空鈕與待辦卡分開 */
 .us-page .us-clear.btn{margin-top:12px}
+/* GES 四項成績：數字＋曲線 */
+.ui-page-analysis .score-tiles.three-tiles{grid-template-columns:repeat(3,minmax(0,1fr))}
+.ui-page-analysis .gs-note{margin-left:8px}
+.ui-page-analysis .gs-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.ui-page-analysis .gs-card{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0;padding:14px 10px 8px;border-radius:var(--radius-control);background:var(--color-surface-inset);text-align:center}
+.ui-page-analysis .gs-card h4{margin:0;color:var(--color-text-body);font-size:16px}
+.ui-page-analysis .gs-card strong{color:var(--kfc-text);font-size:30px;line-height:1.2}
+.ui-page-analysis .gs-diff{color:var(--color-text-body);font-size:13px;white-space:nowrap}
+.gs-svg{display:block;width:100%;max-width:460px;height:auto;overflow:visible}
+.gs-svg text{fill:var(--color-text-body);font-size:12px;font-weight:700;text-anchor:middle}
+.gs-svg .gs-val{fill:var(--color-text-strong)}
+.gs-line{fill:none;stroke:var(--kfc-text);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.gs-dot{fill:var(--kfc-text);stroke:var(--color-surface-inset);stroke-width:2}
+.gs-hit{fill:transparent}
+.gs-base{stroke:color-mix(in oklab,var(--color-text-body) 25%,transparent)}
+@media (max-width:600px){.ui-page-analysis .gs-grid{grid-template-columns:minmax(0,1fr)}.ui-page-analysis .gs-note{display:block;margin:4px 0 0}}

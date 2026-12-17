@@ -454,7 +454,7 @@
     const mainEvidence=cut<0?evidence:evidence.slice(0,cut),coverage=cut<0?'':evidence.slice(cut);
     box.onclick=null;
     const signals=ALERT_METRICS[metric]?'<div id="metricSignals" class="ins-signals" hidden></div>':'';
-    box.innerHTML=trackingOverview(data,r)+periodNotes(data,r)+trackingComparison()+signals+mainEvidence+content+
+    box.innerHTML=trackingOverview(data,r)+(metric==='feedback'?'<section class="analysis-panel" id="gesScores"><h3>GES 成績</h3><div class="empty">讀取中…</div></section>':'')+periodNotes(data,r)+trackingComparison()+signals+mainEvidence+content+
       (metric==='feedback'?feedbackVolume(data):'')+coverage;
     if(!data.rows){
       const request=state.request,again=()=>{if(request===state.request&&state.data===data&&resolveMetric(state.metric)===state.metric&&!INSIGHT_TABS.has(state.metric))renderMetric(data,state.previous,r);};
@@ -462,6 +462,7 @@
       const lazy=document.getElementById('coverageLazy'),details=typeof lazy?.closest==='function'?lazy.closest('details'):null;
       if(details&&typeof details.addEventListener==='function')details.addEventListener('toggle',()=>{if(!details.open)return;state.coverageOpen=true;ensureRows(data).then(again,e=>console.warn('逐單明細讀取失敗',e?.message||e));});
     }else state.coverageOpen=false;
+    if(metric==='feedback')fillGesScores(r);
     $('biUploadFooter').classList.toggle('hidden',metric!=='sstg');
     $('feedbackUploadFooter').classList.toggle('hidden',metric!=='feedback');
     renderMetricTabs();
@@ -652,20 +653,16 @@
     const replies=stats.delays.filter(row=>row.status==='completed').length;
     values.set('已回覆',['已回覆',stats.delays.length?replies:null,'count']);
     values.set('待回覆',['待回覆',stats.delays.length?stats.delays.length-replies:null,'count']);
-    const ges=gesForRange(data.feedback,r);
-    const validGes=ges.filter(row=>Number.isFinite(row.osat_survey)&&row.response_count>0);
-    const responses=validGes.reduce((sum,row)=>sum+row.response_count,0);
-    values.set('GES OSAT',['GES OSAT',responses?validGes.reduce((sum,row)=>sum+row.osat_survey*row.response_count,0)/responses:null,'rate']);
     const keys={
       sstg:['SSSG','SSTG','TC','去年TC','客單價'],d7:['D7','D25'],
       fa:['TPLH','FA佔比','FA單數','實際工時'],
       waiting:['等餐登記','等餐／TC','已回覆','待回覆'],
-      feedback:['0800','4128','0800／千單','GES OSAT']
+      feedback:['0800','4128','0800／千單']
     }[state.metric];
     const inRange=stats.scoreDates.filter(d=>d>=r.start&&d<=r.end),lastScore=inRange.length?inRange[inRange.length-1]:'',cutoff=r.end<today()?r.end:today(),lastDay=lastScore>cutoff?lastScore:cutoff,elapsed=r.start>lastDay?0:Math.round((Date.parse(lastDay+'T00:00:00Z')-Date.parse(r.start+'T00:00:00Z'))/86400000)+1,scored=inRange.filter(d=>d<=lastDay).length;
     const coverage=elapsed>1&&scored<elapsed?'<small class="scope-note coverage-note" title="缺成績的日期不計入，數字只算有成績的天數">成績只有 '+scored+'／'+elapsed+' 天</small>':'';
     const prov=provisionalIn(stats,r),provNote=prov.length?'<small class="scope-note provisional-note" title="尚未上傳 Power BI 的日期用 DMS 暫估：'+escape(prov.join('、'))+'">單量含 '+prov.length+' 天 DMS 暫估</small>':'';
-    const tiles=({2:'two-tiles',5:'five-tiles'})[keys.length]||'';
+    const tiles=({2:'two-tiles',3:'three-tiles',5:'five-tiles'})[keys.length]||'';
     return '<section class="analysis-panel score-overview"><h3>本期成績'+coverage+provNote+'</h3><div class="score-tiles '+tiles+'">'+keys.map(key=>{
       const item=values.get(key);
       const estimate=prov.length&&TC_DEPENDENT.has(key)?'<small class="scope-note">暫估</small>':'';
@@ -673,37 +670,36 @@
         escape(compareValue(item?.[1],null,item?.[2]))+'</strong></article>';
     }).join('')+'</div></section>';
   }
-  // GES 週／月彙總依回應數加權；該欄空白的餐廳不計入該指標
-  const GES_TREND=['GES OSAT','好吃度','服務速度'],GES_FIELD={'GES OSAT':'osat_survey','好吃度':'score_food','服務速度':'score_speed'};
-  function gesTrendStat(x,name){
-    if(!x.data)return null;
-    const field=GES_FIELD[name],rows=gesForRange(x.data.feedback,x.range).filter(row=>Number.isFinite(Number(row[field]))&&row[field]!==null&&row[field]!==''&&Number(row.response_count)>0);
-    const n=rows.reduce((sum,row)=>sum+Number(row.response_count),0);
-    return n?[name,rows.reduce((sum,row)=>sum+Number(row[field])*Number(row.response_count),0)/n,'rate']:null;
+  // GES 四項成績：自己讀最近 8 週（月檢視 6 個月），本期還沒匯入時顯示最近一期
+  function gesSpans(r){
+    if(state.period==='month')return [-5,-4,-3,-2,-1,0].map(n=>{const x=M.range(addMonths(r.start,n),'month');return {...x,label:Number(x.start.slice(5,7))+'月'};});
+    const start=fullWeek(r.start).start;return [-7,-6,-5,-4,-3,-2,-1,0].map(n=>{const x=fullWeek(M.addDays(start,n*7));return {...x,label:S.weekLabel(x.start)};});
+  }
+  async function fillGesScores(r){
+    const box=$('gesScores');if(!box||!window.GesScores)return;
+    const spans=gesSpans(r),key=spans[0].start+'|'+spans.at(-1).end,period=state.period,cache=state.gesScores||(state.gesScores=new Map());
+    if(!cache.has(key)){const load=paged('t995_feedback_import_rows',GesScores.COLUMNS+',id',q=>q.eq('source_type','GES').gte('period_end',spans[0].start).lte('period_start',spans.at(-1).end),'id');cache.set(key,load);load.catch(()=>cache.delete(key));}
+    let html;
+    try{const rows=(await cache.get(key)).filter(x=>M.storeInScope(x.store_code,x.period_start,x.restaurant_name));html=GesScores.panel(rows,spans,period);}
+    catch(e){html='<h3>GES 成績</h3><div class="empty">GES 讀取失敗：'+escape(e?.message||e)+'</div>';}
+    if(box.isConnected!==false)box.innerHTML=html;
   }
   function trackingCharts(computed){
     const spec={sstg:['SSSG','SSTG'],d7:['D7','D25'],fa:['TPLH','FA佔比'],waiting:['等餐登記','等餐／TC'],feedback:['0800','4128']}[state.metric];
-    // 0800 分頁多一張 GES 曲線（和 0800／4128 同尺寸、上下排列）
-    const groups=state.metric==='feedback'?[spec,GES_TREND]:['sstg','d7'].includes(state.metric)?[spec]:spec.map(x=>[x]);
+    const groups=['sstg','d7','feedback'].includes(state.metric)?[spec]:spec.map(x=>[x]);
     return groups.map(names=>{
-      const series=names.map(name=>({name,values:computed.map(x=>GES_TREND.includes(name)?gesTrendStat(x,name):x.stats&&statMap(x.stats).get(name))}));
+      const series=names.map(name=>({name,values:computed.map(x=>x.stats&&statMap(x.stats).get(name))}));
       const numbers=series.flatMap(x=>x.values.map(y=>y?.[1])).filter(Number.isFinite);
       if(!numbers.length){
         const status=names.includes('SSSG')?'—':'資料不足，暫無趨勢圖。';
         return '<p class="tracking-note">'+names.join('／')+'：'+status+'</p>';
       }
-      // GES 都是 0～100% 的高分，Y 軸改依資料範圍（上下各留 5%），三條線才分得開
-      const gesChart=names===GES_TREND,lo=gesChart?Math.max(0,Math.floor((Math.min(...numbers)-0.05)*20)/20):Math.min(0,...numbers),hi=gesChart?Math.min(1,Math.ceil((Math.max(...numbers)+0.05)*20)/20):Math.max(...numbers),span=hi-lo||1,y=v=>155-(v-lo)/span*110,colors=['#bd1622','#287bb9','#d99a00'];
+      const lo=Math.min(0,...numbers),hi=Math.max(...numbers),span=hi-lo||1,y=v=>155-(v-lo)/span*110,colors=['#bd1622','#287bb9'];
       const grid=[0,1,2,3,4].map(i=>{
         const at=45+i*27.5,value=compareValue(hi-i*span/4,null,series[0].values.find(Boolean)?.[2]);
         return '<line x1="75" y1="'+at+'" x2="875" y2="'+at+'" stroke="#dedede"/>'+
           '<text x="65" y="'+(at+4)+'" text-anchor="end" fill="#666">'+escape(value)+'</text>';
       }).join('');
-      // GES 三條線：每一期依點的高低排，最高的數字標上方，其餘依序標在下方並錯開；數字最後畫，不被線蓋住
-      const labelY=new Map();
-      if(gesChart)computed.forEach((_,i)=>{const pts=series.map((items,j)=>({j,v:items.values[i]?.[1]})).filter(p=>Number.isFinite(p.v)).map(p=>({...p,py:y(p.v)})).sort((a,b)=>a.py-b.py);
-        let last=-Infinity;pts.forEach((p,k)=>{let ly=k===0?p.py-9:Math.max(p.py+18,last+16);if(k>0&&k===pts.length-1&&ly>200)ly=200;labelY.set(p.j+'|'+i,ly);last=k===0?p.py:ly;});});
-      let gesTexts='';
       const lines=series.map((items,j)=>{
         let prev=null,parts='';
         for(const [i,item] of items.values.entries()){
@@ -711,13 +707,12 @@
           if(!Number.isFinite(value)){prev=null;continue;}
           const py=y(value);
           if(prev)parts+='<line x1="'+prev.x+'" y1="'+prev.y+'" x2="'+x+'" y2="'+py+'" stroke="'+colors[j]+'" stroke-width="2.5"/>';
-          const text='<text x="'+x+'" y="'+(gesChart?labelY.get(j+'|'+i):py-9-j*13)+'" text-anchor="middle" fill="#555"'+(gesChart?' style="paint-order:stroke;stroke:#fff;stroke-width:4px"':'')+'>'+escape(compareValue(value,null,item[2]))+'</text>';
-          parts+='<circle cx="'+x+'" cy="'+py+'" r="4" fill="'+colors[j]+'"/>'+(gesChart?'':text);
-          if(gesChart)gesTexts+=text;
+          const text='<text x="'+x+'" y="'+(py-9-j*13)+'" text-anchor="middle" fill="#555">'+escape(compareValue(value,null,item[2]))+'</text>';
+          parts+='<circle cx="'+x+'" cy="'+py+'" r="4" fill="'+colors[j]+'"/>'+text;
           prev={x,y:py};
         }
         return parts;
-      }).join('')+gesTexts;
+      }).join('');
       const labels=computed.map((x,i)=>{
         const label=state.period==='week'?S.weekLabel(x.range.start):x.range.start.slice(0,7);
         return '<text x="'+(100+i*190)+'" y="180" text-anchor="middle" fill="#666">'+
@@ -1795,7 +1790,7 @@
   });
   async function loadReport(force=false){
     sharedDate.set(state.date,state.period);
-    const id=++state.request,r=range();if(force)state.referenceLoads=null;
+    const id=++state.request,r=range();if(force){state.referenceLoads=null;state.gesScores=null;}
     renderChoices();
     $('report').classList.add('hidden');$('metricTabs').classList.add('hidden');$('refresh').disabled=true;
     state.fullExport=null;$('export').disabled=true;state.comparePending=false;state.weatherLoading=false;$('exportSheet')?.classList.add('hidden');
